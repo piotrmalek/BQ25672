@@ -16,5 +16,6 @@
     },
     "frameworks": "arduino",
     "platforms": "*",
-    "license": "MIT"
+    "license": "MIT",
+    "headers": ["BQ25672.h"]
 }
