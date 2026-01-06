@@ -1,0 +1,20 @@
+{
+    "name": "BQ25672",
+    "version": "0.1.0",
+    "description": "Arduino library for TI BQ25672 battery charger.",
+    "keywords": ["bq25672", "charger", "i2c", "ti", "battery charger"],
+    "repository":
+    {
+        "type": "git",
+        "url": "https://github.com/piotrmalek/BQ25672"
+    },
+    "authors":
+    {
+        "name": "Piotr Malek",
+        "email": "git@malek.pm",
+        "maintainer": true
+    },
+    "frameworks": "arduino",
+    "platforms": "*",
+    "license": "MIT"
+}

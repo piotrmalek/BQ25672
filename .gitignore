@@ -1,32 +1,33 @@
+# =========================
+# Build artifacts (C/C++)
+# =========================
+
 # Prerequisites
 *.d
 
-# Compiled Object files
+# Compiled object files
 *.slo
 *.lo
 *.o
 *.obj
 
-# Precompiled Headers
+# Precompiled headers
 *.gch
 *.pch
 
 # Linker files
 *.ilk
 
-# Debugger Files
+# Debugger files
 *.pdb
+*.dwo
 
-# Compiled Dynamic libraries
+# Shared libraries
 *.so
 *.dylib
 *.dll
 
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
+# Static libraries
 *.lai
 *.la
 *.a
@@ -36,6 +37,75 @@
 *.exe
 *.out
 *.app
+*.elf
+*.hex
+*.bin
 
-# debug information files
-*.dwo
+# =========================
+# PlatformIO
+# =========================
+
+.pio/
+.pioenvs/
+.piolibdeps/
+.pio/build/
+
+# PlatformIO Core cache
+.platformio/
+
+# =========================
+# Arduino IDE
+# =========================
+
+# Arduino build files
+*.ino.eep
+*.ino.hex
+*.ino.bin
+
+# Arduino IDE settings
+*.arduino.json
+
+# =========================
+# VS Code
+# =========================
+
+.vscode/
+*.code-workspace
+
+# =========================
+# macOS / Windows / Linux
+# =========================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+
+# Linux
+*~
+
+# =========================
+# Python (optional tools)
+# =========================
+
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# =========================
+# Temporary / logs
+# =========================
+
+*.log
+*.tmp
+*.swp
+*.bak
