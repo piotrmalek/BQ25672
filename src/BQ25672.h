@@ -19,639 +19,1326 @@ License: MIT
 
 // ===== Compile-time configuration =====
 
+// Optional user configuration file.
+// If present, it can override default compile-time settings
+// without modifying the library sources.
 #if __has_include("BQ25672_config.h")
 #include "BQ25672_config.h"
 #endif
 
-// Enable floating-point helper API (V / A)
+// Enable floating-point helper API (volts / amps).
+// When enabled, additional functions using float values
+// are available for easier configuration and reading.
+// 0 = disabled (smaller code size, faster on MCUs without FPU)
+// 1 = enabled (more user-friendly API)
 #ifndef BQ25672_ENABLE_FLOAT_API
 #define BQ25672_ENABLE_FLOAT_API 0
 #endif
 
-
-// Enable enum-to-string helper functions
+// Enable enum-to-string helper functions.
+// Useful for debugging, logging, or serial output.
+// 0 = disabled (no string helpers, smaller binary)
+// 1 = enabled
 #ifndef BQ25672_ENABLE_STRINGS
 #define BQ25672_ENABLE_STRINGS 0
 #endif
 
+/**
+ * @brief Driver class for the TI BQ25672 battery charger IC.
+ *
+ * Provides a high-level API for configuring and monitoring
+ * the BQ25672 via I2C.
+ */
 class BQ25672
 {
 public:
+    /**
+     * @brief Construct a new BQ25672 driver instance.
+     *   
+     * @param wire Reference to the I2C interface to use (default: Wire)
+     * @param addr I2C address of the BQ25672 device (default: 0x6B)
+     */
     explicit BQ25672(TwoWire &wire = Wire, uint8_t addr = 0x6B)
         : m_wire(&wire), m_addr(addr) {}
 
+    /**
+     * @brief Error codes returned by library functions.
+     */
     enum class Error : uint8_t
     {
-        OK = 0,
-        I2C_READ_FAIL,
-        I2C_WRITE_FAIL,
-        PART_INFO_READ_FAIL,
-        WRONG_PART_NUMBER,
-        WRONG_DEVICE_REV,
-        ADC_ENABLE_FAIL,
-        VBUS_ADC_ENABLE_FAIL
+        OK = 0,                ///< Operation completed successfully
+        I2C_READ_FAIL,         ///< I2C read transaction failed
+        I2C_WRITE_FAIL,        ///< I2C write transaction failed
+        PART_INFO_READ_FAIL,   ///< Failed to read device identification registers
+        WRONG_PART_NUMBER,     ///< Detected device is not a BQ25672
+        WRONG_DEVICE_REV,      ///< Unsupported or unexpected device revision
+        ADC_ENABLE_FAIL,       ///< Failed to enable internal ADC
+        VBUS_ADC_ENABLE_FAIL   ///< Failed to enable VBUS ADC channel
     };
 
+    /**
+     * @brief Battery voltage threshold for exiting precharge mode.
+     *
+     * The threshold is defined as a percentage of the configured
+     * regulation voltage (VREG).
+     */
     enum class PrechargeVbatThreshold : uint8_t
     {
-        VREG_15_0pct = 0, // 15%  * VREG
-        VREG_62_2pct = 1, // 62.2%* VREG
-        VREG_66_7pct = 2, // 66.7%* VREG
-        VREG_71_4pct = 3  // 71.4%* VREG
+        VREG_15_0pct = 0, ///< 15.0% of VREG
+        VREG_62_2pct = 1, ///< 62.2% of VREG
+        VREG_66_7pct = 2, ///< 66.7% of VREG
+        VREG_71_4pct = 3  ///< 71.4% of VREG
     };
 
+    /**
+     * @brief Number of series-connected battery cells.
+     *
+     * Used to configure internal regulation and safety limits.
+     */
     enum class CellCount : uint8_t
     {
-        S1 = 0, // 1s
-        S2 = 1, // 2s
-        S3 = 2, // 3s
-        S4 = 3  // 4s
+        S1 = 0, ///< 1-cell (1S) battery pack
+        S2 = 1, ///< 2-cell (2S) battery pack
+        S3 = 2, ///< 3-cell (3S) battery pack
+        S4 = 3  ///< 4-cell (4S) battery pack
     };
 
+    /**
+     * @brief Recharge deglitch time configuration.
+     *
+     * Defines the time that the battery voltage must remain below
+     * the recharge threshold before a recharge cycle is restarted.
+     * This prevents false recharge triggering due to short voltage dips.
+     */
     enum class RechargeDeglitch : uint8_t
     {
-        MS_64 = 0,   // 64 ms
-        MS_256 = 1,  // 256 ms
-        MS_1024 = 2, // 1024 ms (default)
-        MS_2048 = 3  // 2048 ms
+        MS_64 = 0,   ///< 64 ms deglitch time
+        MS_256 = 1,  ///< 256 ms deglitch time
+        MS_1024 = 2, ///< 1024 ms deglitch time (default)
+        MS_2048 = 3  ///< 2048 ms deglitch time
     };
 
+    /**
+     * @brief Precharge safety timer duration.
+     *
+     * Limits the maximum time the device is allowed to stay
+     * in precharge mode before a safety fault is triggered.
+     */
     enum class PrechargeSafetyTimer : uint8_t
     {
-        HRS_2 = 0,  // 2 hrs (default)
-        HRS_0_5 = 1 // 0.5 hrs
+        HRS_2 = 0,  ///< 2 hours (default)
+        HRS_0_5 = 1 ///< 0.5 hours
     };
 
+    /**
+     * @brief Top-off charge timer configuration.
+     *
+     * Controls the duration of the top-off phase that follows
+     * fast charging to fully saturate the battery.
+     */
     enum class TopOffTimer : uint8_t
     {
-        Disabled = 0, // 00b
-        Min15 = 1,    // 01b
-        Min30 = 2,    // 10b
-        Min45 = 3     // 11b
+        Disabled = 0, ///< Top-off charging disabled (00b)
+        Min15 = 1,    ///< 15 minutes (01b)
+        Min30 = 2,    ///< 30 minutes (10b)
+        Min45 = 3     ///< 45 minutes (11b)
     };
 
+    /**
+     * @brief Fast charge safety timer duration.
+     *
+     * Sets the maximum allowed duration of the fast charge phase.
+     * If the timer expires, charging is terminated for safety reasons.
+     */
     enum class FastChargeTimer : uint8_t
     {
-        Hrs5 = 0,  // 00b
-        Hrs8 = 1,  // 01b
-        Hrs12 = 2, // 10b (default)
-        Hrs24 = 3  // 11b
+        Hrs5 = 0,  ///< 5 hours (00b)
+        Hrs8 = 1,  ///< 8 hours (01b)
+        Hrs12 = 2, ///< 12 hours (10b, default)
+        Hrs24 = 3  ///< 24 hours (11b)
     };
 
+    /**
+     * @brief VAC over-voltage protection threshold.
+     *
+     * Defines the input voltage level at which the charger
+     * disables the input to protect the device from over-voltage.
+     */
     enum class VacOvpThreshold : uint8_t
     {
-        V26 = 0, // 26V (default)
-        V22 = 1, // 22V
-        V12 = 2, // 12V
-        V7 = 3   // 7V
+        V26 = 0, ///< 26 V (default)
+        V22 = 1, ///< 22 V
+        V12 = 2, ///< 12 V
+        V7 = 3   ///< 7 V
     };
-
+    /**
+     * @brief Watchdog timer configuration.
+     *
+     * Defines the timeout period for the internal watchdog timer.
+     * If the watchdog is enabled, the host must periodically reset it
+     * to prevent the charger from entering a fault or reset state.
+     */
     enum class WatchdogTimer : uint8_t
     {
-        Disabled = 0,
-        S0_5 = 1,
-        S1 = 2,
-        S2 = 3,
-        S20 = 4,
-        S40 = 5, // default
-        S80 = 6,
-        S160 = 7
+        Disabled = 0, ///< Watchdog disabled
+        S0_5 = 1,     ///< 0.5 seconds
+        S1 = 2,       ///< 1 second
+        S2 = 3,       ///< 2 seconds
+        S20 = 4,      ///< 20 seconds
+        S40 = 5,      ///< 40 seconds (default)
+        S80 = 6,      ///< 80 seconds
+        S160 = 7      ///< 160 seconds
     };
 
+    /**
+     * @brief SDRV pin control mode.
+     *
+     * Controls the behavior of the SDRV pin, allowing the device
+     * to enter various low-power or reset-related states.
+     */
     enum class SdrvCtrl : uint8_t
     {
-        Idle = 0,            // 00b
-        ShutdownMode = 1,    // 01b
-        ShipMode = 2,        // 10b
-        SystemPowerReset = 3 // 11b
+        Idle = 0,            ///< No action (00b)
+        ShutdownMode = 1,    ///< Enter shutdown mode (01b)
+        ShipMode = 2,        ///< Enter ship mode (10b)
+        SystemPowerReset = 3 ///< Trigger system power reset (11b)
     };
 
+    /**
+     * @brief Switching PWM frequency selection.
+     *
+     * Selects the internal switching frequency of the charger,
+     * affecting efficiency, EMI, and external component requirements.
+     */
     enum class PwmFrequency : uint8_t
     {
-        MHz1_5 = 0,
-        kHz750 = 1
+        MHz1_5 = 0, ///< 1.5 MHz switching frequency
+        kHz750 = 1  ///< 750 kHz switching frequency
     };
 
+    /**
+     * @brief OTG mode battery current regulation.
+     *
+     * Defines the battery current limit when operating in OTG mode.
+     * Can also be used to disable OTG current regulation.
+     */
     enum class IbatRegOtg : uint8_t
     {
-        A3 = 0,      // 3A
-        A4 = 1,      // 4A
-        A5 = 2,      // 5A
-        Disabled = 3 // Disable (default)
+        A3 = 0,      ///< 3 A battery current limit
+        A4 = 1,      ///< 4 A battery current limit
+        A5 = 2,      ///< 5 A battery current limit
+        Disabled = 3 ///< OTG current regulation disabled (default)
     };
 
+    /**
+     * @brief Open-circuit voltage (VOC) percentage setting.
+     *
+     * Sets the VOC threshold as a percentage of the regulation voltage.
+     * Used internally for charge control and safety mechanisms.
+     */
     enum class VocPct : uint8_t
     {
-        P0_5625 = 0,
-        P0_6250 = 1,
-        P0_6875 = 2,
-        P0_7500 = 3,
-        P0_8125 = 4,
-        P0_8750 = 5, // default
-        P0_9375 = 6,
-        P1_0000 = 7
+        P0_5625 = 0, ///< 56.25% of VREG
+        P0_6250 = 1, ///< 62.50% of VREG
+        P0_6875 = 2, ///< 68.75% of VREG
+        P0_7500 = 3, ///< 75.00% of VREG
+        P0_8125 = 4, ///< 81.25% of VREG
+        P0_8750 = 5, ///< 87.50% of VREG (default)
+        P0_9375 = 6, ///< 93.75% of VREG
+        P1_0000 = 7  ///< 100.00% of VREG
     };
-
+    /**
+     * @brief VOC measurement deglitch delay.
+     *
+     * Defines the delay applied before a VOC (open-circuit voltage)
+     * measurement is considered valid after a state change.
+     * This helps filter short transients.
+     */
     enum class VocDelay : uint8_t
     {
-        Ms50 = 0,
-        Ms300 = 1, // default
-        S2 = 2,
-        S5 = 3
+        Ms50 = 0,   ///< 50 ms delay
+        Ms300 = 1,  ///< 300 ms delay (default)
+        S2 = 2,     ///< 2 seconds delay
+        S5 = 3      ///< 5 seconds delay
     };
 
+    /**
+     * @brief VOC measurement update rate.
+     *
+     * Sets how often the VOC measurement is refreshed.
+     * Lower rates reduce activity and power consumption.
+     */
     enum class VocRate : uint8_t
     {
-        S30 = 0,
-        Min2 = 1, // default
-        Min10 = 2,
-        Min30 = 3
+        S30 = 0,   ///< Update every 30 seconds
+        Min2 = 1,  ///< Update every 2 minutes (default)
+        Min10 = 2, ///< Update every 10 minutes
+        Min30 = 3  ///< Update every 30 minutes
     };
 
+    /**
+     * @brief Thermal regulation threshold.
+     *
+     * Defines the temperature at which the device begins
+     * thermal regulation by reducing charge current or power.
+     */
     enum class ThermalRegThreshold : uint8_t
     {
-        C60 = 0,
-        C80 = 1,
-        C100 = 2,
-        C120 = 3 // default
+        C60 = 0,  ///< 60 °C
+        C80 = 1,  ///< 80 °C
+        C100 = 2, ///< 100 °C
+        C120 = 3  ///< 120 °C (default)
     };
 
+    /**
+     * @brief Thermal shutdown threshold.
+     *
+     * Sets the temperature at which the device performs
+     * an immediate thermal shutdown to prevent damage.
+     */
     enum class ThermalShutdownThreshold : uint8_t
     {
-        C150 = 0, // default
-        C130 = 1,
-        C120 = 2,
-        C85 = 3
+        C150 = 0, ///< 150 °C (default)
+        C130 = 1, ///< 130 °C
+        C120 = 2, ///< 120 °C
+        C85 = 3   ///< 85 °C
     };
 
+    /**
+     * @brief JEITA high-temperature charge voltage setting.
+     *
+     * Defines how the charge regulation voltage is adjusted
+     * when the battery temperature exceeds the JEITA high
+     * temperature threshold.
+     */
     enum class JeitaVsetHigh : uint8_t
     {
-        ChargeSuspend = 0, // Suspend charging
-        VregMinus800 = 1,  // VREG - 800 mV
-        VregMinus600 = 2,  // VREG - 600 mV
-        VregMinus400 = 3,  // VREG - 400 mV (default)
-        VregMinus300 = 4,  // VREG - 300 mV
-        VregMinus200 = 5,  // VREG - 200 mV
-        VregMinus100 = 6,  // VREG - 100 mV
-        VregUnchanged = 7  // VREG unchanged
+        ChargeSuspend = 0, ///< Suspend charging
+        VregMinus800 = 1,  ///< VREG - 800 mV
+        VregMinus600 = 2,  ///< VREG - 600 mV
+        VregMinus400 = 3,  ///< VREG - 400 mV (default)
+        VregMinus300 = 4,  ///< VREG - 300 mV
+        VregMinus200 = 5,  ///< VREG - 200 mV
+        VregMinus100 = 6,  ///< VREG - 100 mV
+        VregUnchanged = 7  ///< VREG unchanged
     };
-
+    /**
+     * @brief JEITA high-temperature charge current setting.
+     *
+     * Defines how the fast charge current (ICHG) is adjusted
+     * when the battery temperature exceeds the JEITA high
+     * temperature threshold.
+     */
     enum class JeitaIsetHigh : uint8_t
     {
-        ChargeSuspend = 0,
-        Ichg20pct = 1,    // 20% * ICHG
-        Ichg40pct = 2,    // 40% * ICHG
-        IchgUnchanged = 3 // default
+        ChargeSuspend = 0, ///< Suspend charging
+        Ichg20pct = 1,     ///< 20% of configured ICHG
+        Ichg40pct = 2,     ///< 40% of configured ICHG
+        IchgUnchanged = 3  ///< ICHG unchanged (default)
     };
 
+    /**
+     * @brief JEITA cold-temperature charge current setting.
+     *
+     * Defines how the fast charge current (ICHG) is adjusted
+     * when the battery temperature is below the JEITA cold
+     * temperature threshold.
+     */
     enum class JeitaIsetCold : uint8_t
     {
-        ChargeSuspend = 0,
-        Ichg20pct = 1, // default
-        Ichg40pct = 2,
-        IchgUnchanged = 3
+        ChargeSuspend = 0, ///< Suspend charging
+        Ichg20pct = 1,     ///< 20% of configured ICHG (default)
+        Ichg40pct = 2,     ///< 40% of configured ICHG
+        IchgUnchanged = 3  ///< ICHG unchanged
     };
 
+    /**
+     * @brief TS cool temperature threshold.
+     *
+     * Defines the thermistor ratio (TS / REGN) at which the battery
+     * temperature is considered "cool" according to JEITA.
+     * The approximate temperature values depend on the NTC type.
+     */
     enum class TsCoolThreshold : uint8_t
     {
-        P71_1 = 0, // 71.1%  (~5°C)
-        P68_4 = 1, // 68.4%  (~10°C) default
-        P65_5 = 2, // 65.5%  (~15°C)
-        P62_4 = 3  // 62.4%  (~20°C)
+        P71_1 = 0, ///< 71.1%  (~5 °C)
+        P68_4 = 1, ///< 68.4%  (~10 °C, default)
+        P65_5 = 2, ///< 65.5%  (~15 °C)
+        P62_4 = 3  ///< 62.4%  (~20 °C)
     };
 
+    /**
+     * @brief TS warm temperature threshold.
+     *
+     * Defines the thermistor ratio (TS / REGN) at which the battery
+     * temperature is considered "warm" according to JEITA.
+     * The approximate temperature values depend on the NTC type.
+     */
     enum class TsWarmThreshold : uint8_t
     {
-        P48_4 = 0, // 48.4%  (~40°C)
-        P44_8 = 1, // 44.8%  (~45°C) default
-        P41_2 = 2, // 41.2%  (~50°C)
-        P37_7 = 3  // 37.7%  (~55°C)
+        P48_4 = 0, ///< 48.4%  (~40 °C)
+        P44_8 = 1, ///< 44.8%  (~45 °C, default)
+        P41_2 = 2, ///< 41.2%  (~50 °C)
+        P37_7 = 3  ///< 37.7%  (~55 °C)
     };
 
+    /**
+     * @brief OTG high-temperature threshold.
+     *
+     * Defines the temperature at which OTG operation
+     * is limited or disabled due to high temperature.
+     */
     enum class OtgHotThreshold : uint8_t
     {
-        C55 = 0,
-        C60 = 1, // default
-        C65 = 2,
-        Disabled = 3
+        C55 = 0,    ///< 55 °C
+        C60 = 1,    ///< 60 °C (default)
+        C65 = 2,    ///< 65 °C
+        Disabled = 3 ///< OTG hot temperature protection disabled
     };
 
+    /**
+     * @brief OTG low-temperature threshold.
+     *
+     * Defines the temperature below which OTG operation
+     * is restricted due to low temperature.
+     */
     enum class OtgColdThreshold : uint8_t
     {
-        Cneg10 = 0, // default
-        Cneg20 = 1
+        Cneg10 = 0, ///< -10 °C (default)
+        Cneg20 = 1  ///< -20 °C
     };
-
+    /**
+     * @brief Status register group 0.
+     *
+     * Represents decoded flags from the first status register.
+     * These bits indicate input regulation, watchdog state,
+     * and power source presence.
+     */
     struct Stat0
     {
-        bool iindpm_or_iotg = false;
-        bool vindpm_or_votg = false;
-        bool watchdog_expired = false;
-        bool power_good = false;
-        bool vac2_present = false;
-        bool vac1_present = false;
-        bool vbus_present = false;
+        bool iindpm_or_iotg = false; ///< Input current limit or OTG current limit active
+        bool vindpm_or_votg = false; ///< Input voltage limit or OTG voltage limit active
+        bool watchdog_expired = false; ///< Watchdog timer has expired
+        bool power_good = false; ///< Power-good indicator
+        bool vac2_present = false; ///< VAC2 input present
+        bool vac1_present = false; ///< VAC1 input present
+        bool vbus_present = false; ///< VBUS input present
     };
 
+    /**
+     * @brief Charger operation state.
+     *
+     * Indicates the current charging phase or overall charge state.
+     */
     enum class ChargeStatus : uint8_t
     {
-        NotCharging = 0,
-        TrickleCharge = 1,
-        PreCharge = 2,
-        FastCharge_CC = 3,
-        TaperCharge_CV = 4,
-        Reserved5 = 5,
-        TopOffActive = 6,
-        TerminationDone = 7
+        NotCharging = 0,     ///< Charging disabled or no valid input
+        TrickleCharge = 1,   ///< Trickle charging phase
+        PreCharge = 2,       ///< Precharge phase
+        FastCharge_CC = 3,   ///< Fast charge, constant-current (CC) mode
+        TaperCharge_CV = 4,  ///< Taper charge, constant-voltage (CV) mode
+        Reserved5 = 5,       ///< Reserved
+        TopOffActive = 6,    ///< Top-off charging active
+        TerminationDone = 7  ///< Charge terminated successfully
     };
 
+    /**
+     * @brief VBUS input and adapter detection status.
+     *
+     * Describes the detected input source type and
+     * its current capability or operating mode.
+     */
     enum class VbusStatus : uint8_t
     {
-        NoInputOrBhotOrBcold = 0x0,
-        UsbSdp = 0x1,     // 500mA
-        UsbCdp = 0x2,     // 1.5A
-        UsbDcp = 0x3,     // 3.25A
-        Hvdcp_1_5A = 0x4, // Adjustable High Voltage DCP (HVDCP)
-        UnknownAdapter_3A = 0x5,
-        NonStandardAdapter = 0x6,
-        OtgMode = 0x7,
-        NotQualifiedAdapter = 0x8,
-        Reserved9 = 0x9,
-        ReservedA = 0xA,
-        VbusPowered = 0xB, // Device directly powered from VBUS
-        BackupMode = 0xC,
-        ReservedD = 0xD,
-        ReservedE = 0xE,
-        ReservedF = 0xF
+        NoInputOrBhotOrBcold = 0x0, ///< No valid input, battery hot or battery cold
+        UsbSdp = 0x1,              ///< USB SDP (500 mA)
+        UsbCdp = 0x2,              ///< USB CDP (1.5 A)
+        UsbDcp = 0x3,              ///< USB DCP (3.25 A)
+        Hvdcp_1_5A = 0x4,          ///< Adjustable High Voltage DCP (HVDCP)
+        UnknownAdapter_3A = 0x5,   ///< Unknown adapter, assumed 3 A
+        NonStandardAdapter = 0x6,  ///< Non-standard adapter detected
+        OtgMode = 0x7,             ///< OTG mode active
+        NotQualifiedAdapter = 0x8, ///< Adapter not qualified
+        Reserved9 = 0x9,           ///< Reserved
+        ReservedA = 0xA,           ///< Reserved
+        VbusPowered = 0xB,         ///< Device directly powered from VBUS
+        BackupMode = 0xC,          ///< Backup power mode
+        ReservedD = 0xD,           ///< Reserved
+        ReservedE = 0xE,           ///< Reserved
+        ReservedF = 0xF            ///< Reserved
     };
 
+    /**
+     * @brief Status register group 1.
+     *
+     * Represents decoded flags from the second status register,
+     * including charging state and BC1.2 detection status.
+     */
     struct Stat1
     {
-        ChargeStatus chg_status = ChargeStatus::NotCharging;
-        VbusStatus vbus_status = VbusStatus::NoInputOrBhotOrBcold;
-        bool bc12_done = false;
+        ChargeStatus chg_status = ChargeStatus::NotCharging; ///< Current charging state
+        VbusStatus vbus_status = VbusStatus::NoInputOrBhotOrBcold; ///< Detected VBUS source type
+        bool bc12_done = false; ///< BC1.2 detection completed
     };
-
+    /**
+     * @brief Status register group 3.
+     *
+     * Contains various operational and safety-related status flags,
+     * including ADC state, system regulation, and safety timer events.
+     */
     struct Stat3
     {
-        bool acrb2_placed = false;
-        bool acrb1_placed = false;
-        bool adc_done = false;
-        bool vsysmin_regulation = false;
-        bool chg_timer_expired = false;
-        bool trickle_timer_expired = false;
-        bool precharge_timer_expired = false;
+        bool acrb2_placed = false; ///< ACRB2 FET placed / active
+        bool acrb1_placed = false; ///< ACRB1 FET placed / active
+        bool adc_done = false; ///< ADC conversion completed
+        bool vsysmin_regulation = false; ///< VSYSMIN regulation active
+        bool chg_timer_expired = false; ///< Fast charge safety timer expired
+        bool trickle_timer_expired = false; ///< Trickle charge timer expired
+        bool precharge_timer_expired = false; ///< Precharge safety timer expired
     };
 
+    /**
+     * @brief Status register group 4.
+     *
+     * Reports battery, thermistor, and OTG-related status conditions.
+     */
     struct Stat4
     {
-        bool vbat_otg_too_low = false;
-        bool ts_cold = false;
-        bool ts_cool = false;
-        bool ts_warm = false;
-        bool ts_hot = false;
+        bool vbat_otg_too_low = false; ///< Battery voltage too low for OTG operation
+        bool ts_cold = false; ///< Battery temperature in JEITA cold range
+        bool ts_cool = false; ///< Battery temperature in JEITA cool range
+        bool ts_warm = false; ///< Battery temperature in JEITA warm range
+        bool ts_hot = false; ///< Battery temperature in JEITA hot range
     };
 
+    /**
+     * @brief Battery temperature range classification.
+     *
+     * Derived from TS status bits. Only one range should be active
+     * at a time; multiple active bits indicate an invalid state.
+     */
     enum class TsRange : uint8_t
     {
-        Normal = 0,
-        Cold,
-        Cool,
-        Warm,
-        Hot,
-        Invalid // multiple bits set (shouldn't happen)
+        Normal = 0, ///< Temperature within normal operating range
+        Cold,       ///< Battery temperature below JEITA cold threshold
+        Cool,       ///< Battery temperature in JEITA cool range
+        Warm,       ///< Battery temperature in JEITA warm range
+        Hot,        ///< Battery temperature above JEITA hot threshold
+        Invalid     ///< Multiple TS bits set (should not occur)
     };
 
+    /**
+     * @brief Fault register group 0.
+     *
+     * Indicates input, battery, and converter-related fault conditions.
+     */
     struct Fault0
     {
-        bool ibat_regulation = false;
-        bool vbus_ovp = false;
-        bool vbat_ovp = false;
-        bool ibus_ocp = false;
-        bool ibat_ocp = false;
-        bool conv_ocp = false;
-        bool vac2_ovp = false;
-        bool vac1_ovp = false;
+        bool ibat_regulation = false; ///< Battery current regulation active
+        bool vbus_ovp = false; ///< VBUS over-voltage protection triggered
+        bool vbat_ovp = false; ///< Battery over-voltage protection triggered
+        bool ibus_ocp = false; ///< Input bus over-current protection triggered
+        bool ibat_ocp = false; ///< Battery over-current protection triggered
+        bool conv_ocp = false; ///< Converter over-current protection triggered
+        bool vac2_ovp = false; ///< VAC2 over-voltage protection triggered
+        bool vac1_ovp = false; ///< VAC1 over-voltage protection triggered
     };
 
+    /**
+     * @brief Fault register group 1.
+     *
+     * Indicates system-level, OTG, and thermal fault conditions.
+     */
     struct Fault1
     {
-        bool vsys_short = false;
-        bool vsys_ovp = false;
-        bool otg_ovp = false;
-        bool otg_uvp = false;
-        bool tshut = false;
+        bool vsys_short = false; ///< VSYS short-circuit detected
+        bool vsys_ovp = false; ///< VSYS over-voltage protection triggered
+        bool otg_ovp = false; ///< OTG over-voltage protection triggered
+        bool otg_uvp = false; ///< OTG under-voltage protection triggered
+        bool tshut = false; ///< Thermal shutdown triggered
     };
 
+    /**
+     * @brief Input Current Optimizer (ICO) status.
+     *
+     * Indicates the current state of the ICO algorithm,
+     * which dynamically optimizes the input current limit.
+     */
     enum class IcoStatus : uint8_t
     {
-        Disabled = 0,
-        OptimizationRunning = 1,
-        MaxInputDetected = 2,
-        Reserved = 3
+        Disabled = 0,             ///< ICO disabled
+        OptimizationRunning = 1,  ///< ICO optimization in progress
+        MaxInputDetected = 2,     ///< Maximum input current detected
+        Reserved = 3              ///< Reserved
     };
-
+    /**
+     * @brief Status register group 2.
+     *
+     * Provides additional operational status information,
+     * including ICO state, thermal regulation, and detection processes.
+     */
     struct Stat2
     {
-        IcoStatus ico_status = IcoStatus::Disabled;
-        bool thermal_regulation = false;
-        bool dpdm_ongoing = false;
-        bool vbat_present = false;
+        IcoStatus ico_status = IcoStatus::Disabled; ///< Input Current Optimizer (ICO) state
+        bool thermal_regulation = false; ///< Thermal regulation currently active
+        bool dpdm_ongoing = false; ///< DPDM (USB detection) procedure in progress
+        bool vbat_present = false; ///< Battery detected / present
     };
 
+    /**
+     * @brief Interrupt flag register group 0.
+     *
+     * Indicates events related to input regulation, watchdog,
+     * power-good status, and input presence changes.
+     */
     struct Flag0
     {
-        bool iindpm = false;
-        bool vindpm = false;
-        bool watchdog = false;
-        bool poor_source = false;
-        bool power_good_change = false;
-        bool vac2_present_change = false;
-        bool vac1_present_change = false;
-        bool vbus_present_change = false;
+        bool iindpm = false; ///< Input current DPM event
+        bool vindpm = false; ///< Input voltage DPM event
+        bool watchdog = false; ///< Watchdog timer event
+        bool poor_source = false; ///< Poor power source detected
+        bool power_good_change = false; ///< Power-good status changed
+        bool vac2_present_change = false; ///< VAC2 presence status changed
+        bool vac1_present_change = false; ///< VAC1 presence status changed
+        bool vbus_present_change = false; ///< VBUS presence status changed
     };
 
+    /**
+     * @brief Interrupt flag register group 1.
+     *
+     * Indicates events related to charging state,
+     * input source detection, and thermal regulation.
+     */
     struct Flag1
     {
-        bool charge_status_change = false;
-        bool ico_status_change = false;
-        bool vbus_status_change = false;
-        bool thermal_reg_event = false;
-        bool vbat_present_change = false;
-        bool bc12_done_change = false;
+        bool charge_status_change = false; ///< Charging status changed
+        bool ico_status_change = false; ///< ICO status changed
+        bool vbus_status_change = false; ///< VBUS status changed
+        bool thermal_reg_event = false; ///< Thermal regulation event occurred
+        bool vbat_present_change = false; ///< Battery presence status changed
+        bool bc12_done_change = false; ///< BC1.2 detection completed event
     };
 
+    /**
+     * @brief Interrupt flag register group 2.
+     *
+     * Indicates timer expirations, ADC completion,
+     * and system regulation-related events.
+     */
     struct Flag2
     {
-        bool dpdm_done = false;
-        bool adc_done = false;
-        bool vsysmin_reg_change = false;
-        bool fast_charge_timer_expired = false;
-        bool trickle_timer_expired = false;
-        bool precharge_timer_expired = false;
-        bool topoff_timer_expired = false;
+        bool dpdm_done = false; ///< DPDM (USB detection) completed
+        bool adc_done = false; ///< ADC conversion completed
+        bool vsysmin_reg_change = false; ///< VSYSMIN regulation state changed
+        bool fast_charge_timer_expired = false; ///< Fast charge timer expired
+        bool trickle_timer_expired = false; ///< Trickle charge timer expired
+        bool precharge_timer_expired = false; ///< Precharge safety timer expired
+        bool topoff_timer_expired = false; ///< Top-off timer expired
     };
 
+    /**
+     * @brief Interrupt flag register group 3.
+     *
+     * Indicates OTG voltage and battery temperature
+     * (JEITA) related events.
+     */
     struct Flag3
     {
-        bool vbat_otg_low = false;
-        bool ts_cold = false;
-        bool ts_cool = false;
-        bool ts_warm = false;
-        bool ts_hot = false;
+        bool vbat_otg_low = false; ///< Battery voltage too low for OTG
+        bool ts_cold = false; ///< TS entered cold range
+        bool ts_cool = false; ///< TS entered cool range
+        bool ts_warm = false; ///< TS entered warm range
+        bool ts_hot = false; ///< TS entered hot range
     };
-
+    /**
+     * @brief Fault interrupt flag register group 0.
+     *
+     * Indicates fault events related to battery, input,
+     * and power converter protection mechanisms.
+     */
     struct FaultFlag0
     {
-        bool ibat_reg = false;
-        bool vbus_ovp = false;
-        bool vbat_ovp = false;
-        bool ibus_ocp = false;
-        bool ibat_ocp = false;
-        bool conv_ocp = false;
-        bool vac2_ovp = false;
-        bool vac1_ovp = false;
+        bool ibat_reg = false; ///< Battery current regulation event
+        bool vbus_ovp = false; ///< VBUS over-voltage fault
+        bool vbat_ovp = false; ///< Battery over-voltage fault
+        bool ibus_ocp = false; ///< Input bus over-current fault
+        bool ibat_ocp = false; ///< Battery over-current fault
+        bool conv_ocp = false; ///< Converter over-current fault
+        bool vac2_ovp = false; ///< VAC2 over-voltage fault
+        bool vac1_ovp = false; ///< VAC1 over-voltage fault
     };
 
+    /**
+     * @brief Fault interrupt flag register group 1.
+     *
+     * Indicates system-level, OTG-related,
+     * and thermal shutdown fault events.
+     */
     struct FaultFlag1
     {
-        bool vsys_short = false;
-        bool vsys_ovp = false;
-        bool otg_ovp = false;
-        bool otg_uvp = false;
-        bool tshut = false;
+        bool vsys_short = false; ///< VSYS short-circuit fault
+        bool vsys_ovp = false; ///< VSYS over-voltage fault
+        bool otg_ovp = false; ///< OTG over-voltage fault
+        bool otg_uvp = false; ///< OTG under-voltage fault
+        bool tshut = false; ///< Thermal shutdown fault
     };
 
+    /**
+     * @brief Interrupt mask register group 0.
+     *
+     * Controls masking of input, watchdog,
+     * and power-good related interrupt sources.
+     *
+     * When a mask bit is set, the corresponding interrupt
+     * will not trigger an interrupt event.
+     */
     struct Mask0
     {
-        bool iindpm_masked = false;
-        bool vindpm_masked = false;
-        bool wd_masked = false;
-        bool poor_source_masked = false;
-        bool pg_masked = false;
-        bool vac2_present_masked = false;
-        bool vac1_present_masked = false;
-        bool vbus_present_masked = false;
+        bool iindpm_masked = false; ///< Mask input current DPM interrupt
+        bool vindpm_masked = false; ///< Mask input voltage DPM interrupt
+        bool wd_masked = false; ///< Mask watchdog interrupt
+        bool poor_source_masked = false; ///< Mask poor source interrupt
+        bool pg_masked = false; ///< Mask power-good interrupt
+        bool vac2_present_masked = false; ///< Mask VAC2 presence interrupt
+        bool vac1_present_masked = false; ///< Mask VAC1 presence interrupt
+        bool vbus_present_masked = false; ///< Mask VBUS presence interrupt
     };
 
+    /**
+     * @brief Interrupt mask register group 1.
+     *
+     * Controls masking of charging, ICO,
+     * input source detection, and thermal events.
+     */
     struct Mask1
     {
-        bool chg_masked = false;
-        bool ico_masked = false;
-        bool vbus_masked = false;
-        bool treg_masked = false;
-        bool vbat_present_masked = false;
-        bool bc12_done_masked = false;
+        bool chg_masked = false; ///< Mask charging status interrupt
+        bool ico_masked = false; ///< Mask ICO status interrupt
+        bool vbus_masked = false; ///< Mask VBUS status interrupt
+        bool treg_masked = false; ///< Mask thermal regulation interrupt
+        bool vbat_present_masked = false; ///< Mask battery presence interrupt
+        bool bc12_done_masked = false; ///< Mask BC1.2 completion interrupt
     };
 
+    /**
+     * @brief Interrupt mask register group 2.
+     *
+     * Controls masking of ADC, DPDM,
+     * VSYSMIN, and charge timer related events.
+     */
     struct Mask2
     {
-        bool dpdm_done_masked = false;
-        bool adc_done_masked = false;
-        bool vsysmin_masked = false;
-        bool fast_charge_timer_masked = false;
-        bool trickle_timer_masked = false;
-        bool precharge_timer_masked = false;
-        bool topoff_timer_masked = false;
+        bool dpdm_done_masked = false; ///< Mask DPDM completion interrupt
+        bool adc_done_masked = false; ///< Mask ADC completion interrupt
+        bool vsysmin_masked = false; ///< Mask VSYSMIN regulation interrupt
+        bool fast_charge_timer_masked = false; ///< Mask fast charge timer expiration interrupt
+        bool trickle_timer_masked = false; ///< Mask trickle charge timer expiration interrupt
+        bool precharge_timer_masked = false; ///< Mask precharge timer expiration interrupt
+        bool topoff_timer_masked = false; ///< Mask top-off timer expiration interrupt
     };
 
+    /**
+     * @brief Interrupt mask register group 3.
+     *
+     * Controls masking of OTG voltage
+     * and JEITA temperature related events.
+     */
     struct Mask3
     {
-        bool vbat_otg_low_masked = false;
-        bool ts_cold_masked = false;
-        bool ts_cool_masked = false;
-        bool ts_warm_masked = false;
-        bool ts_hot_masked = false;
+        bool vbat_otg_low_masked = false; ///< Mask OTG low battery voltage interrupt
+        bool ts_cold_masked = false; ///< Mask TS cold interrupt
+        bool ts_cool_masked = false; ///< Mask TS cool interrupt
+        bool ts_warm_masked = false; ///< Mask TS warm interrupt
+        bool ts_hot_masked = false; ///< Mask TS hot interrupt
     };
-
+    /**
+     * @brief Fault interrupt mask register group 0.
+     *
+     * Controls masking of battery, input,
+     * and converter-related fault interrupts.
+     *
+     * When a mask bit is set, the corresponding fault
+     * will not generate an interrupt.
+     */
     struct FaultMask0
     {
-        bool ibat_reg_masked = false;
-        bool vbus_ovp_masked = false;
-        bool vbat_ovp_masked = false;
-        bool ibus_ocp_masked = false;
-        bool ibat_ocp_masked = false;
-        bool conv_ocp_masked = false;
-        bool vac2_ovp_masked = false;
-        bool vac1_ovp_masked = false;
+        bool ibat_reg_masked = false; ///< Mask battery current regulation fault
+        bool vbus_ovp_masked = false; ///< Mask VBUS over-voltage fault
+        bool vbat_ovp_masked = false; ///< Mask battery over-voltage fault
+        bool ibus_ocp_masked = false; ///< Mask input bus over-current fault
+        bool ibat_ocp_masked = false; ///< Mask battery over-current fault
+        bool conv_ocp_masked = false; ///< Mask converter over-current fault
+        bool vac2_ovp_masked = false; ///< Mask VAC2 over-voltage fault
+        bool vac1_ovp_masked = false; ///< Mask VAC1 over-voltage fault
     };
 
+    /**
+     * @brief Fault interrupt mask register group 1.
+     *
+     * Controls masking of system-level, OTG,
+     * and thermal shutdown fault interrupts.
+     */
     struct FaultMask1
     {
-        bool vsys_short_masked = false;
-        bool vsys_ovp_masked = false;
-        bool otg_ovp_masked = false;
-        bool otg_uvp_masked = false;
-        bool tshut_masked = false;
+        bool vsys_short_masked = false; ///< Mask VSYS short-circuit fault
+        bool vsys_ovp_masked = false; ///< Mask VSYS over-voltage fault
+        bool otg_ovp_masked = false; ///< Mask OTG over-voltage fault
+        bool otg_uvp_masked = false; ///< Mask OTG under-voltage fault
+        bool tshut_masked = false; ///< Mask thermal shutdown fault
     };
 
+    /**
+     * @brief ADC conversion rate selection.
+     *
+     * Selects between continuous conversions
+     * and single (one-shot) conversions.
+     */
     enum class AdcRate : uint8_t
     {
-        Continuous = 0,
-        OneShot = 1
+        Continuous = 0, ///< Continuous ADC conversions
+        OneShot = 1     ///< Single conversion on request
     };
 
+    /**
+     * @brief ADC effective resolution selection.
+     *
+     * Higher resolutions improve measurement accuracy
+     * at the cost of conversion time and noise sensitivity.
+     */
     enum class AdcSample : uint8_t
     {
-        Bit15 = 0, // 15-bit effective resolution
-        Bit14 = 1, // 14-bit effective resolution
-        Bit13 = 2, // 13-bit effective resolution
-        Bit12 = 3  // 12-bit effective resolution (not recommended)
+        Bit15 = 0, ///< 15-bit effective resolution
+        Bit14 = 1, ///< 14-bit effective resolution
+        Bit13 = 2, ///< 13-bit effective resolution
+        Bit12 = 3  ///< 12-bit effective resolution (not recommended)
     };
 
+    /**
+     * @brief ADC control configuration.
+     *
+     * Groups all ADC-related control settings
+     * into a single structure.
+     */
     struct AdcCtrl
     {
-        bool adc_enabled = false;
-        AdcRate rate = AdcRate::Continuous;
-        AdcSample sample = AdcSample::Bit12;
-        bool running_average = false;
-        bool avg_init_new_conversion = false;
+        bool adc_enabled = false; ///< Enable or disable ADC
+        AdcRate rate = AdcRate::Continuous; ///< ADC conversion rate
+        AdcSample sample = AdcSample::Bit12; ///< ADC resolution setting
+        bool running_average = false; ///< Enable running average filtering
+        bool avg_init_new_conversion = false; ///< Restart averaging on new conversion
     };
 
+    /**
+     * @brief ADC channel disable mask group 0.
+     *
+     * Allows selective disabling of individual
+     * ADC measurement channels.
+     */
     struct AdcDis0
     {
-        bool ibus_disabled = false;
-        bool ibat_disabled = false;
-        bool vbus_disabled = false;
-        bool vbat_disabled = false;
-        bool vsys_disabled = false;
-        bool ts_disabled = false;
-        bool tdie_disabled = false;
+        bool ibus_disabled = false; ///< Disable IBUS current measurement
+        bool ibat_disabled = false; ///< Disable IBAT current measurement
+        bool vbus_disabled = false; ///< Disable VBUS voltage measurement
+        bool vbat_disabled = false; ///< Disable VBAT voltage measurement
+        bool vsys_disabled = false; ///< Disable VSYS voltage measurement
+        bool ts_disabled = false; ///< Disable TS (thermistor) measurement
+        bool tdie_disabled = false; ///< Disable die temperature measurement
     };
 
+    /**
+     * @brief ADC channel disable mask group 1.
+     *
+     * Allows selective disabling of additional
+     * ADC measurement channels.
+     */
     struct AdcDis1
     {
-        bool dp_disabled = false;
-        bool dm_disabled = false;
-        bool vac2_disabled = false;
-        bool vac1_disabled = false;
+        bool dp_disabled = false; ///< Disable DP measurement
+        bool dm_disabled = false; ///< Disable DM measurement
+        bool vac2_disabled = false; ///< Disable VAC2 voltage measurement
+        bool vac1_disabled = false; ///< Disable VAC1 voltage measurement
     };
-
+    /**
+     * @brief DP (D+) DAC output configuration.
+     *
+     * Controls the voltage level or state driven on the USB D+
+     * line during DPDM and adapter detection procedures.
+     */
     enum class DpDac : uint8_t
     {
-        HiZ = 0,      // HIZ
-        Zero = 1,     // 0
-        V0_6 = 2,     // 0.6V
-        V1_2 = 3,     // 1.2V
-        V2_0 = 4,     // 2.0V
-        V2_7 = 5,     // 2.7V
-        V3_3 = 6,     // 3.3V
-        DpDmShort = 7 // D+/D- short
+        HiZ = 0,      ///< High-impedance (Hi-Z)
+        Zero = 1,     ///< Drive 0 V
+        V0_6 = 2,     ///< Drive 0.6 V
+        V1_2 = 3,     ///< Drive 1.2 V
+        V2_0 = 4,     ///< Drive 2.0 V
+        V2_7 = 5,     ///< Drive 2.7 V
+        V3_3 = 6,     ///< Drive 3.3 V
+        DpDmShort = 7 ///< Short D+ and D- together
     };
 
+    /**
+     * @brief DM (D-) DAC output configuration.
+     *
+     * Controls the voltage level driven on the USB D-
+     * line during DPDM and adapter detection procedures.
+     */
     enum class DmDac : uint8_t
     {
-        HiZ = 0,  // HIZ
-        Zero = 1, // 0
-        V0_6 = 2, // 0.6V
-        V1_2 = 3, // 1.2V
-        V2_0 = 4, // 2.0V
-        V2_7 = 5, // 2.7V
-        V3_3 = 6, // 3.3V
+        HiZ = 0,  ///< High-impedance (Hi-Z)
+        Zero = 1, ///< Drive 0 V
+        V0_6 = 2, ///< Drive 0.6 V
+        V1_2 = 3, ///< Drive 1.2 V
+        V2_0 = 4, ///< Drive 2.0 V
+        V2_7 = 5, ///< Drive 2.7 V
+        V3_3 = 6  ///< Drive 3.3 V
         // 7 reserved
     };
 
+    /**
+     * @brief DPDM driver configuration.
+     *
+     * Groups the DP and DM DAC settings used
+     * for USB BC1.2 and adapter detection control.
+     */
     struct DpdmDriver
     {
-        DpDac dp = DpDac::HiZ;
-        DmDac dm = DmDac::HiZ;
+        DpDac dp = DpDac::HiZ; ///< D+ DAC configuration
+        DmDac dm = DmDac::HiZ; ///< D- DAC configuration
     };
 
+
 public:
+    /**
+     * @brief Initialize the BQ25672 device.
+     *
+     * Verifies device identity, configures default settings,
+     * and optionally enables ADC measurements.
+     *
+     * @param enable_adc Enable internal ADC measurements
+     * @param enable_vbus_adc Enable VBUS ADC channel
+     * @return Error code indicating initialization result
+     */
     Error begin(bool enable_adc = true, bool enable_vbus_adc = true);
 
     // --- MIN_SYS_V (REG 0x00) ---
-    // Minimal System Voltage .
+    // Minimal system voltage (VSYSMIN)
 
+    /**
+     * @brief Read raw MIN_SYS_V register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getMinSystemVoltageRaw(uint8_t &out);
+
+    /**
+     * @brief Read minimum system voltage in millivolts.
+     *
+     * @param mv Output voltage in mV
+     * @return true on success, false on I2C error
+     */
     bool getMinSystemVoltage_mV(uint16_t &mv);
+
+    /**
+     * @brief Set minimum system voltage in millivolts.
+     *
+     * Value is internally converted to register format
+     * and clamped to the supported range.
+     *
+     * @param mv Desired minimum system voltage in mV
+     * @return true on success, false on I2C error
+     */
     bool setMinSystemVoltage_mV(uint16_t mv);
 
     // --- CHG_VLIM (REG 0x01) ---
     // VREG_10:0: 0 mV offset, 10 mV step, range 3000..18800 mV, clamped low.
 
+    /**
+     * @brief Read raw charge voltage limit register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getChargeVoltageLimitRaw(uint16_t &out);
+
+    /**
+     * @brief Read charge voltage limit in millivolts.
+     *
+     * @param mv Output charge voltage limit in mV
+     * @return true on success, false on I2C error
+     */
     bool getChargeVoltageLimit_mV(uint16_t &mv);
+
+    /**
+     * @brief Set charge voltage limit in millivolts.
+     *
+     * The value is converted to register format
+     * using a 10 mV step size and clamped if needed.
+     *
+     * @param mv Desired charge voltage limit in mV
+     * @return true on success, false on I2C error
+     */
     bool setChargeVoltageLimit_mV(uint16_t mv);
 
     // --- CHG_ILIM (REG 0x03) ---
     // ICHG_8:0: 0 mA offset, 10 mA step, range 50..3000 mA, clamped low.
 
+    /**
+     * @brief Read raw charge current limit register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getChargeCurrentLimitRaw(uint16_t &out);
+
+    /**
+     * @brief Read charge current limit in milliamperes.
+     *
+     * @param ma Output charge current limit in mA
+     * @return true on success, false on I2C error
+     */
     bool getChargeCurrentLimit_mA(uint16_t &ma);
+
+    /**
+     * @brief Set charge current limit in milliamperes.
+     *
+     * The value is converted to register format
+     * using a 10 mA step size and clamped if needed.
+     *
+     * @param ma Desired charge current limit in mA
+     * @return true on success, false on I2C error
+     */
     bool setChargeCurrentLimit_mA(uint16_t ma);
 
     // --- IN_VLIM (REG 0x05) ---
     // VINDPM_7:0: 0 mV offset, 100 mV step, range 3600..22000 mV, clamped low.
     // Note: This register is not reset by REG_RST/WATCHDOG and may change on adapter plug/unplug.
 
+    /**
+     * @brief Read raw input voltage limit register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getInputVoltageLimitRaw(uint8_t &out);
+
+    /**
+     * @brief Read input voltage limit in millivolts.
+     *
+     * @param mv Output input voltage limit in mV
+     * @return true on success, false on I2C error
+     */
     bool getInputVoltageLimit_mV(uint16_t &mv);
+
+    /**
+     * @brief Set input voltage limit in millivolts.
+     *
+     * The value is converted to register format
+     * using a 100 mV step size and clamped if needed.
+     *
+     * @param mv Desired input voltage limit in mV
+     * @return true on success, false on I2C error
+     */
     bool setInputVoltageLimit_mV(uint16_t mv);
 
     // --- IN_ILIM (REG 0x06) ---
     // IINDPM_8:0: 0 mA offset, 10 mA step, range 100..3300 mA, clamped low.
 
+    /**
+     * @brief Read raw input current limit register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getInputCurrentLimitRaw(uint16_t &out);
+
+    /**
+     * @brief Read input current limit in milliamperes.
+     *
+     * @param ma Output input current limit in mA
+     * @return true on success, false on I2C error
+     */
     bool getInputCurrentLimit_mA(uint16_t &ma);
+
+    /**
+     * @brief Set input current limit in milliamperes.
+     *
+     * The value is converted to register format
+     * using a 10 mA step size and clamped if needed.
+     *
+     * @param ma Desired input current limit in mA
+     * @return true on success, false on I2C error
+     */
     bool setInputCurrentLimit_mA(uint16_t ma);
 
-    // --- PRECHG_CTRL (REG 0x08) ---
-    // [7:6] VBAT_LOWV_1:0 - Precharge->Fast charge threshold as ratio of VREG
-    // [5:0] IPRECHG_5:0  - Precharge current limit (40 mA step), range 40..2000 mA, clamped low.
 
+    // --- PRECHG_CTRL (REG 0x08) ---
+    // [7:6] VBAT_LOWV_1:0 - Precharge to fast-charge threshold as a ratio of VREG
+    // [5:0] IPRECHG_5:0  - Precharge current limit (40 mA step),
+    //                     range 40..2000 mA, clamped low.
+
+    /**
+     * @brief Read raw PRECHG_CTRL register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getPrechargeControlRaw(uint8_t &out);
+
+    /**
+     * @brief Get precharge-to-fast-charge VBAT threshold.
+     *
+     * Returns the battery voltage threshold (as a ratio of VREG)
+     * at which the charger transitions from precharge
+     * to fast charge.
+     *
+     * @param thr Output threshold setting
+     * @return true on success, false on I2C error
+     */
     bool getPrechargeVbatThreshold(PrechargeVbatThreshold &thr);
+
+    /**
+     * @brief Set precharge-to-fast-charge VBAT threshold.
+     *
+     * @param thr Desired threshold as a ratio of VREG
+     * @return true on success, false on I2C error
+     */
     bool setPrechargeVbatThreshold(PrechargeVbatThreshold thr);
+
+    /**
+     * @brief Read precharge current limit in milliamperes.
+     *
+     * @param ma Output precharge current limit in mA
+     * @return true on success, false on I2C error
+     */
     bool getPrechargeCurrentLimit_mA(uint16_t &ma);
+
+    /**
+     * @brief Set precharge current limit in milliamperes.
+     *
+     * The value is converted to register format
+     * using a 40 mA step size and clamped if needed.
+     *
+     * @param ma Desired precharge current limit in mA
+     * @return true on success, false on I2C error
+     */
     bool setPrechargeCurrentLimit_mA(uint16_t ma);
 
     // --- TERM_CTRL (REG 0x09) ---
-    // [6]   REG_RST      - Reset registers to default values and reset timer
-    // [5]   STOP_WD_CHG  - Watchdog expiration sets EN_CHG=0 when set
-    // [4:0] ITERM_4:0    - Termination current (40 mA step), range 40..1000 mA, clamped low.
+    // [6]   REG_RST      - Reset registers to default values and reset timers
+    // [5]   STOP_WD_CHG  - Watchdog expiration sets EN_CHG = 0 when enabled
+    // [4:0] ITERM_4:0    - Termination current (40 mA step),
+    //                     range 40..1000 mA, clamped low.
 
+    /**
+     * @brief Read raw TERM_CTRL register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getTerminationControlRaw(uint8_t &out);
-    bool getRegResetBit(bool &enabled);        // Bit 6: REG_RST
-    bool triggerRegisterReset();               // Writing 1 triggers reset (datasheet: 1h = Reset). Typically self-clears.
-    bool getStopWatchdogCharge(bool &enabled); // Bit 5: STOP_WD_CHG
-    bool setStopWatchdogCharge(bool enable);
-    bool getTerminationCurrent_mA(uint16_t &ma); // Bits 4:0: ITERM
-    bool setTerminationCurrent_mA(uint16_t ma);
 
+    /**
+     * @brief Get register reset bit (REG_RST).
+     *
+     * @param enabled true if REG_RST bit is set
+     * @return true on success, false on I2C error
+     */
+    bool getRegResetBit(bool &enabled);
+
+    /**
+     * @brief Trigger a register reset.
+     *
+     * Writing a logic '1' to REG_RST resets configuration
+     * registers to their default values and resets timers.
+     * The bit is typically self-clearing.
+     *
+     * @return true on success, false on I2C error
+     */
+    bool triggerRegisterReset();
+
+    /**
+     * @brief Get STOP_WD_CHG configuration.
+     *
+     * When enabled, a watchdog expiration will disable charging.
+     *
+     * @param enabled true if STOP_WD_CHG is enabled
+     * @return true on success, false on I2C error
+     */
+    bool getStopWatchdogCharge(bool &enabled);
+
+    /**
+     * @brief Enable or disable STOP_WD_CHG behavior.
+     *
+     * @param enable true to disable charging on watchdog expiration
+     * @return true on success, false on I2C error
+     */
+    bool setStopWatchdogCharge(bool enable);
+
+    /**
+     * @brief Read termination current in milliamperes.
+     *
+     * @param ma Output termination current in mA
+     * @return true on success, false on I2C error
+     */
+    bool getTerminationCurrent_mA(uint16_t &ma);
+
+    /**
+     * @brief Set termination current in milliamperes.
+     *
+     * The value is converted to register format
+     * using a 40 mA step size and clamped if needed.
+     *
+     * @param ma Desired termination current in mA
+     * @return true on success, false on I2C error
+     */
+    bool setTerminationCurrent_mA(uint16_t ma);
     // --- RECHG_CTRL (REG 0x0A) ---
     // [7:6] CELL_1:0   - Battery cell count (1S..4S)
     // [5:4] TRECHG_1:0 - Battery recharge deglitch time
     // [3:0] VRECHG_3:0 - Recharge threshold offset below VREG
     //                   Range 50..800 mV, offset 50 mV, step 50 mV.
 
+    /**
+     * @brief Read raw RECHG_CTRL register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getRechargeControlRaw(uint8_t &out);
+
+    /**
+     * @brief Get configured battery cell count (CELL[7:6]).
+     *
+     * @param cells Output cell count setting (1S..4S)
+     * @return true on success, false on I2C error
+     */
     bool getCellCount(CellCount &cells); // [7:6] CELL
+
+    /**
+     * @brief Set battery cell count (CELL[7:6]).
+     *
+     * @param cells Desired cell count setting (1S..4S)
+     * @return true on success, false on I2C error
+     */
     bool setCellCount(CellCount cells);
 
     // [5:4] TRECHG
+
+    /**
+     * @brief Get recharge deglitch time (TRECHG[5:4]).
+     *
+     * @param t Output deglitch time setting
+     * @return true on success, false on I2C error
+     */
     bool getRechargeDeglitch(RechargeDeglitch &t);
+
+    /**
+     * @brief Set recharge deglitch time (TRECHG[5:4]).
+     *
+     * @param t Desired deglitch time setting
+     * @return true on success, false on I2C error
+     */
     bool setRechargeDeglitch(RechargeDeglitch t);
 
     // [3:0] VRECHG offset below VREG
+
+    /**
+     * @brief Get recharge threshold offset below VREG (VRECHG[3:0]).
+     *
+     * Returns the offset (in mV) below the regulation voltage (VREG)
+     * that determines when a new recharge cycle is started.
+     *
+     * @param mv Output offset in mV
+     * @return true on success, false on I2C error
+     */
     bool getRechargeThresholdOffset_mV(uint16_t &mv);
+
+    /**
+     * @brief Set recharge threshold offset below VREG (VRECHG[3:0]).
+     *
+     * The value is converted to register format using 50 mV steps
+     * and clamped to the supported range (50..800 mV).
+     *
+     * @param mv Desired offset in mV (below VREG)
+     * @return true on success, false on I2C error
+     */
     bool setRechargeThresholdOffset_mV(uint16_t mv);
 
     // --- VOTG (REG 0x0B) ---
     // VOTG_10:0: 2800 mV offset, 10 mV step, range 2800..22000 mV, clamped high.
 
+    /**
+     * @brief Read raw VOTG register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getOtgVoltageRaw(uint16_t &out);
-    bool getOtgVoltage_mV(uint16_t &mv);
-    bool setOtgVoltage_mV(uint16_t mv);
 
+    /**
+     * @brief Read OTG output voltage in millivolts.
+     *
+     * @param mv Output OTG voltage in mV
+     * @return true on success, false on I2C error
+     */
+    bool getOtgVoltage_mV(uint16_t &mv);
+
+    /**
+     * @brief Set OTG output voltage in millivolts.
+     *
+     * The value is converted to register format using a 10 mV step size,
+     * with a 2800 mV base offset, and clamped to the supported range.
+     *
+     * @param mv Desired OTG voltage in mV
+     * @return true on success, false on I2C error
+     */
+    bool setOtgVoltage_mV(uint16_t mv);
     // --- IOTG (REG 0x0D) ---
     // [7]   PRECHG_TMR - Pre-charge safety timer (0: 2 hrs, 1: 0.5 hrs)
     // [6:0] IOTG_6:0   - OTG current limit (40 mA step), range 160..3360 mA, clamped low.
 
+    /**
+     * @brief Read raw IOTG register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getIotgControlRaw(uint8_t &out);
+
+    /**
+     * @brief Get precharge safety timer setting (PRECHG_TMR, bit 7).
+     *
+     * @param t Output precharge safety timer setting
+     * @return true on success, false on I2C error
+     */
     bool getPrechargeSafetyTimer(PrechargeSafetyTimer &t); // Bit 7: PRECHG_TMR
+
+    /**
+     * @brief Set precharge safety timer setting (PRECHG_TMR, bit 7).
+     *
+     * @param t Desired precharge safety timer setting
+     * @return true on success, false on I2C error
+     */
     bool setPrechargeSafetyTimer(PrechargeSafetyTimer t);
+
+    /**
+     * @brief Read OTG current limit in milliamperes (IOTG[6:0]).
+     *
+     * @param ma Output OTG current limit in mA
+     * @return true on success, false on I2C error
+     */
     bool getOtgCurrentLimit_mA(uint16_t &ma); // Bits 6:0: IOTG current limit
+
+    /**
+     * @brief Set OTG current limit in milliamperes (IOTG[6:0]).
+     *
+     * The value is converted to register format using 40 mA steps
+     * and clamped to the supported range (160..3360 mA).
+     *
+     * @param ma Desired OTG current limit in mA
+     * @return true on success, false on I2C error
+     */
     bool setOtgCurrentLimit_mA(uint16_t ma);
 
     // --- TIMER_CTRL (REG 0x0E) ---
@@ -662,20 +1349,114 @@ public:
     // [2:1] CHG_TMR_1:0     - Fast charge timer setting
     // [0]   TMR2X_EN        - Slow timers by 2X during input DPM or thermal regulation
 
+    /**
+     * @brief Read raw TIMER_CTRL register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getTimerControlRaw(uint8_t &out);
-    bool getTopOffTimer(TopOffTimer &t); // [7:6] TOPOFF_TMR
-    bool setTopOffTimer(TopOffTimer t);
-    bool getTrickleChargeTimerEnabled(bool &enabled); // Bit 5: EN_TRICHG_TMR
-    bool setTrickleChargeTimerEnabled(bool enable);
-    bool getPrechargeTimerEnabled(bool &enabled); // Bit 4: EN_PRECHG_TMR
-    bool setPrechargeTimerEnabled(bool enable);
-    bool getFastChargeTimerEnabled(bool &enabled); // Bit 3: EN_CHG_TMR
-    bool setFastChargeTimerEnabled(bool enable);
-    bool getFastChargeTimer(FastChargeTimer &t); // [2:1] CHG_TMR
-    bool setFastChargeTimer(FastChargeTimer t);
-    bool getTimer2xEnabled(bool &enabled); // Bit 0: TMR2X_EN
-    bool setTimer2xEnabled(bool enable);
 
+    /**
+     * @brief Get top-off timer setting (TOPOFF_TMR[7:6]).
+     *
+     * @param t Output top-off timer setting
+     * @return true on success, false on I2C error
+     */
+    bool getTopOffTimer(TopOffTimer &t); // [7:6] TOPOFF_TMR
+
+    /**
+     * @brief Set top-off timer setting (TOPOFF_TMR[7:6]).
+     *
+     * @param t Desired top-off timer setting
+     * @return true on success, false on I2C error
+     */
+    bool setTopOffTimer(TopOffTimer t);
+
+    /**
+     * @brief Check whether the trickle charge timer is enabled (EN_TRICHG_TMR, bit 5).
+     *
+     * When enabled, the trickle charge timer has a fixed duration of 1 hour.
+     *
+     * @param enabled true if enabled
+     * @return true on success, false on I2C error
+     */
+    bool getTrickleChargeTimerEnabled(bool &enabled); // Bit 5: EN_TRICHG_TMR
+
+    /**
+     * @brief Enable or disable the trickle charge timer (EN_TRICHG_TMR, bit 5).
+     *
+     * @param enable true to enable
+     * @return true on success, false on I2C error
+     */
+    bool setTrickleChargeTimerEnabled(bool enable);
+
+    /**
+     * @brief Check whether the precharge timer is enabled (EN_PRECHG_TMR, bit 4).
+     *
+     * @param enabled true if enabled
+     * @return true on success, false on I2C error
+     */
+    bool getPrechargeTimerEnabled(bool &enabled); // Bit 4: EN_PRECHG_TMR
+
+    /**
+     * @brief Enable or disable the precharge timer (EN_PRECHG_TMR, bit 4).
+     *
+     * @param enable true to enable
+     * @return true on success, false on I2C error
+     */
+    bool setPrechargeTimerEnabled(bool enable);
+
+    /**
+     * @brief Check whether the fast charge timer is enabled (EN_CHG_TMR, bit 3).
+     *
+     * @param enabled true if enabled
+     * @return true on success, false on I2C error
+     */
+    bool getFastChargeTimerEnabled(bool &enabled); // Bit 3: EN_CHG_TMR
+
+    /**
+     * @brief Enable or disable the fast charge timer (EN_CHG_TMR, bit 3).
+     *
+     * @param enable true to enable
+     * @return true on success, false on I2C error
+     */
+    bool setFastChargeTimerEnabled(bool enable);
+
+    /**
+     * @brief Get fast charge timer duration setting (CHG_TMR[2:1]).
+     *
+     * @param t Output fast charge timer setting
+     * @return true on success, false on I2C error
+     */
+    bool getFastChargeTimer(FastChargeTimer &t); // [2:1] CHG_TMR
+
+    /**
+     * @brief Set fast charge timer duration setting (CHG_TMR[2:1]).
+     *
+     * @param t Desired fast charge timer setting
+     * @return true on success, false on I2C error
+     */
+    bool setFastChargeTimer(FastChargeTimer t);
+
+    /**
+     * @brief Check whether TMR2X mode is enabled (TMR2X_EN, bit 0).
+     *
+     * When enabled, safety timers are slowed down by 2x while
+     * input DPM or thermal regulation is active.
+     *
+     * @param enabled true if enabled
+     * @return true on success, false on I2C error
+     */
+    bool getTimer2xEnabled(bool &enabled); // Bit 0: TMR2X_EN
+
+    /**
+     * @brief Enable or disable TMR2X mode (TMR2X_EN, bit 0).
+     *
+     * @param enable true to enable
+     * @return true on success, false on I2C error
+     */
+    bool setTimer2xEnabled(bool enable);
     // --- Charger control ---
 
     // --- CHG_CTRL0 (REG 0x0F) ---
@@ -688,20 +1469,136 @@ public:
     // [1] EN_TERM         - Enable termination
     // [0] (not defined here) - preserved
 
+    /**
+     * @brief Read raw CHG_CTRL0 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getChargerControl0Raw(uint8_t &out);
+
+    /**
+     * @brief Get auto battery discharge enable (EN_AUTO_IBATDIS, bit 7).
+     *
+     * When enabled, the device can automatically discharge the battery
+     * during a battery over-voltage protection (BAT OVP) fault condition.
+     *
+     * @param enabled true if enabled
+     * @return true on success, false on I2C error
+     */
     bool getAutoIbatDischargeEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable auto battery discharge during BAT OVP (EN_AUTO_IBATDIS, bit 7).
+     *
+     * @param enable true to enable
+     * @return true on success, false on I2C error
+     */
     bool setAutoIbatDischargeEnabled(bool enable);
+
+    /**
+     * @brief Get forced battery discharge state (FORCE_IBATDIS, bit 6).
+     *
+     * @param enabled true if forced discharge is enabled
+     * @return true on success, false on I2C error
+     */
     bool getForceIbatDischarge(bool &enabled);
+
+    /**
+     * @brief Force battery discharging current on or off (FORCE_IBATDIS, bit 6).
+     *
+     * @warning Use with care: forcing battery discharge affects system power behavior.
+     *
+     * @param enable true to force battery discharging current
+     * @return true on success, false on I2C error
+     */
     bool setForceIbatDischarge(bool enable);
+
+    /**
+     * @brief Get charger enable state (EN_CHG, bit 5).
+     *
+     * @param enabled true if charging is enabled
+     * @return true on success, false on I2C error
+     */
     bool getChargeEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable charging (EN_CHG, bit 5).
+     *
+     * @param enable true to enable charging
+     * @return true on success, false on I2C error
+     */
     bool setChargeEnabled(bool enable);
+
+    /**
+     * @brief Get Input Current Optimizer enable state (EN_ICO, bit 4).
+     *
+     * @param enabled true if ICO is enabled
+     * @return true on success, false on I2C error
+     */
     bool getIcoEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable Input Current Optimizer (EN_ICO, bit 4).
+     *
+     * @param enable true to enable ICO
+     * @return true on success, false on I2C error
+     */
     bool setIcoEnabled(bool enable);
+
+    /**
+     * @brief Trigger an ICO run (FORCE_ICO, bit 3).
+     *
+     * Writing a logic '1' requests ICO to start. This bit is self-clearing.
+     * ICO start request is valid only when EN_ICO is enabled.
+     *
+     * @return true on success, false on I2C error
+     */
     bool triggerIcoStart(); // FORCE_ICO: can be written 1 to start ICO; returns to 0 after ICO starts.
+
+    /**
+     * @brief Trigger an ICO run, with additional internal checks.
+     *
+     * Intended as a safer helper than triggerIcoStart(), e.g. ensuring
+     * ICO is enabled before attempting to start.
+     *
+     * @return true on success, false on I2C error
+     */
     bool triggerIcoStartSafe();
+
+    /**
+     * @brief Get HIZ mode enable state (EN_HIZ, bit 2).
+     *
+     * HIZ (high impedance) disconnects the input path and reduces input draw.
+     * Note: This bit may be cleared automatically when an adapter is plugged in.
+     *
+     * @param enabled true if HIZ mode is enabled
+     * @return true on success, false on I2C error
+     */
     bool getHizEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable HIZ mode (EN_HIZ, bit 2).
+     *
+     * @param enable true to enable HIZ mode
+     * @return true on success, false on I2C error
+     */
     bool setHizEnabled(bool enable);
+
+    /**
+     * @brief Get termination enable state (EN_TERM, bit 1).
+     *
+     * @param enabled true if termination is enabled
+     * @return true on success, false on I2C error
+     */
     bool getTerminationEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable charge termination (EN_TERM, bit 1).
+     *
+     * @param enable true to enable termination
+     * @return true on success, false on I2C error
+     */
     bool setTerminationEnabled(bool enable);
 
     // --- CHG_CTRL1 (REG 0x10) ---
@@ -710,13 +1607,55 @@ public:
     // [2:0] WATCHDOG_2:0 - Watchdog timer settings
     // [7:6] reserved - preserved
 
+    /**
+     * @brief Read raw CHG_CTRL1 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getChargerControl1Raw(uint8_t &out);
-    bool getVacOvpThreshold(VacOvpThreshold &t); // [5:4] VAC_OVP
-    bool setVacOvpThreshold(VacOvpThreshold t);
-    bool triggerWatchdogReset(); // [3] WD_RST - write 1 to reset watchdog timer, bit returns to 0 after reset.
-    bool getWatchdogTimer(WatchdogTimer &t);
-    bool setWatchdogTimer(WatchdogTimer t);
 
+    /**
+     * @brief Get VAC over-voltage protection threshold (VAC_OVP[5:4]).
+     *
+     * @param t Output VAC OVP threshold setting
+     * @return true on success, false on I2C error
+     */
+    bool getVacOvpThreshold(VacOvpThreshold &t); // [5:4] VAC_OVP
+
+    /**
+     * @brief Set VAC over-voltage protection threshold (VAC_OVP[5:4]).
+     *
+     * @param t Desired VAC OVP threshold setting
+     * @return true on success, false on I2C error
+     */
+    bool setVacOvpThreshold(VacOvpThreshold t);
+
+    /**
+     * @brief Reset the watchdog timer (WD_RST, bit 3).
+     *
+     * Writing a logic '1' resets the watchdog timer.
+     * This bit is self-clearing.
+     *
+     * @return true on success, false on I2C error
+     */
+    bool triggerWatchdogReset(); // [3] WD_RST - write 1 to reset watchdog timer, bit returns to 0 after reset.
+
+    /**
+     * @brief Get watchdog timer setting (WATCHDOG[2:0]).
+     *
+     * @param t Output watchdog timer setting
+     * @return true on success, false on I2C error
+     */
+    bool getWatchdogTimer(WatchdogTimer &t);
+
+    /**
+     * @brief Set watchdog timer setting (WATCHDOG[2:0]).
+     *
+     * @param t Desired watchdog timer setting
+     * @return true on success, false on I2C error
+     */
+    bool setWatchdogTimer(WatchdogTimer t);
     // --- CHG_CTRL2 (REG 0x11) ---
     // [7]   FORCE_INDET    - Force D+/D- detection (self-clearing)
     // [6]   AUTO_INDET_EN  - Automatic D+/D- detection enable on VBUS plug-in
@@ -726,19 +1665,125 @@ public:
     // [2:1] SDRV_CTRL_1:0  - SFET (ship FET) control
     // [0]   SDRV_DLY       - Delay for SDRV_CTRL action (0: add 10s delay, 1: no delay)
 
+    /**
+     * @brief Read raw CHG_CTRL2 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getChargerControl2Raw(uint8_t &out);
+
+    /**
+     * @brief Trigger a manual D+/D- (DPDM) detection cycle (FORCE_INDET, bit 7).
+     *
+     * Writing a logic '1' forces the device to perform input detection.
+     * The bit is self-clearing.
+     *
+     * @return true on success, false on I2C error
+     */
     bool triggerDpDmDetection();                     // [7] FORCE_INDET (write 1 to trigger, then it resets to 0)
+
+    /**
+     * @brief Get automatic D+/D- detection enable (AUTO_INDET_EN, bit 6).
+     *
+     * When enabled, DPDM detection runs automatically on VBUS plug-in.
+     *
+     * @param enabled true if enabled
+     * @return true on success, false on I2C error
+     */
     bool getAutoDpDmDetectionEnabled(bool &enabled); // [6] AUTO_INDET_EN
+
+    /**
+     * @brief Enable or disable automatic D+/D- detection on VBUS plug-in (AUTO_INDET_EN, bit 6).
+     *
+     * @param enable true to enable
+     * @return true on success, false on I2C error
+     */
     bool setAutoDpDmDetectionEnabled(bool enable);
+
+    /**
+     * @brief Get HVDCP 12V mode enable (EN_12V, bit 5).
+     *
+     * @param enabled true if 12V mode is enabled
+     * @return true on success, false on I2C error
+     */
     bool getHvdcp12VEnabled(bool &enabled); // [5] EN_12V
+
+    /**
+     * @brief Enable or disable HVDCP 12V mode (EN_12V, bit 5).
+     *
+     * @param enable true to enable
+     * @return true on success, false on I2C error
+     */
     bool setHvdcp12VEnabled(bool enable);
+
+    /**
+     * @brief Get HVDCP 9V mode enable (EN_9V, bit 4).
+     *
+     * @param enabled true if 9V mode is enabled
+     * @return true on success, false on I2C error
+     */
     bool getHvdcp9VEnabled(bool &enabled); // [4] EN_9V
+
+    /**
+     * @brief Enable or disable HVDCP 9V mode (EN_9V, bit 4).
+     *
+     * @param enable true to enable
+     * @return true on success, false on I2C error
+     */
     bool setHvdcp9VEnabled(bool enable);
+
+    /**
+     * @brief Get HVDCP handshake enable (HVDCP_EN, bit 3).
+     *
+     * @param enabled true if HVDCP handshake is enabled
+     * @return true on success, false on I2C error
+     */
     bool getHvdcpEnabled(bool &enabled); // [3] HVDCP_EN
+
+    /**
+     * @brief Enable or disable HVDCP handshake (HVDCP_EN, bit 3).
+     *
+     * Enables the high-voltage negotiation procedure with supported adapters.
+     *
+     * @param enable true to enable
+     * @return true on success, false on I2C error
+     */
     bool setHvdcpEnabled(bool enable);
+
+    /**
+     * @brief Get SDRV (ship FET) control mode (SDRV_CTRL[2:1]).
+     *
+     * @param mode Output SDRV control mode
+     * @return true on success, false on I2C error
+     */
     bool getSdrvControl(SdrvCtrl &mode); // [2:1] SDRV_CTRL
+
+    /**
+     * @brief Set SDRV (ship FET) control mode (SDRV_CTRL[2:1]).
+     *
+     * @warning Some SDRV modes (e.g. ship mode) can shut down the system
+     * and may require external conditions to recover (e.g. power insertion).
+     *
+     * @param mode Desired SDRV control mode
+     * @return true on success, false on I2C error
+     */
     bool setSdrvControl(SdrvCtrl mode);
+
+    /**
+     * @brief Get SDRV delay configuration (SDRV_DLY, bit 0).
+     *
+     * @param no_delay true if no additional 10 s delay is applied
+     * @return true on success, false on I2C error
+     */
     bool getSdrvDelayNo10s(bool &no_delay); // [0] SDRV_DLY
+
+    /**
+     * @brief Configure SDRV delay (SDRV_DLY, bit 0).
+     *
+     * @param no_delay true = do NOT add 10 s delay, false = add 10 s delay
+     * @return true on success, false on I2C error
+     */
     bool setSdrvDelayNo10s(bool no_delay);  // true = do NOT add 10s delay, false = add 10s delay
 
     // --- CHG_CTRL3 (REG 0x12) ---
@@ -751,23 +1796,144 @@ public:
     // [1] DIS_OTG_OOA  - Disable OOA in OTG mode (0: enable, 1: disable)
     // [0] DIS_FWD_OOA  - Disable OOA in forward mode (0: enable, 1: disable)
 
+    /**
+     * @brief Read raw CHG_CTRL3 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getChargerControl3Raw(uint8_t &out);
+
+    /**
+     * @brief Get ACDRV disable state (DIS_ACDRV, bit 7).
+     *
+     * When set, EN_ACDRV1 and EN_ACDRV2 are forced low.
+     *
+     * @param disabled true if ACDRV outputs are disabled
+     * @return true on success, false on I2C error
+     */
     bool getAcdrvDisabled(bool &disabled);
+
+    /**
+     * @brief Disable or enable ACDRV outputs (DIS_ACDRV, bit 7).
+     *
+     * @param disable true to disable ACDRV outputs
+     * @return true on success, false on I2C error
+     */
     bool setAcdrvDisabled(bool disable);
+
+    /**
+     * @brief Get OTG enable state (EN_OTG, bit 6).
+     *
+     * @param enabled true if OTG is enabled
+     * @return true on success, false on I2C error
+     */
     bool getOtgEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable OTG mode (EN_OTG, bit 6).
+     *
+     * @param enable true to enable OTG mode
+     * @return true on success, false on I2C error
+     */
     bool setOtgEnabled(bool enable);
+
+    /**
+     * @brief Get PFM disable state in OTG mode (PFM_OTG_DIS, bit 5).
+     *
+     * @param disabled true if PFM is disabled in OTG mode
+     * @return true on success, false on I2C error
+     */
     bool getPfmOtgDisabled(bool &disabled);
+
+    /**
+     * @brief Disable or enable PFM in OTG mode (PFM_OTG_DIS, bit 5).
+     *
+     * @param disable true to disable PFM in OTG mode
+     * @return true on success, false on I2C error
+     */
     bool setPfmOtgDisabled(bool disable);
+
+    /**
+     * @brief Get PFM disable state in forward mode (PFM_FWD_DIS, bit 4).
+     *
+     * @param disabled true if PFM is disabled in forward mode
+     * @return true on success, false on I2C error
+     */
     bool getPfmForwardDisabled(bool &disabled);
+
+    /**
+     * @brief Disable or enable PFM in forward mode (PFM_FWD_DIS, bit 4).
+     *
+     * @param disable true to disable PFM in forward mode
+     * @return true on success, false on I2C error
+     */
     bool setPfmForwardDisabled(bool disable);
+
+    /**
+     * @brief Get ship-mode wake-up delay selection (WKUP_DLY, bit 3).
+     *
+     * @param is_15ms true if wake-up delay is 15 ms, false if 1 s
+     * @return true on success, false on I2C error
+     */
     bool getWakeupDelay15ms(bool &is_15ms); // WKUP_DLY: 0 = 1s (default), 1 = 15ms
+
+    /**
+     * @brief Set ship-mode wake-up delay selection (WKUP_DLY, bit 3).
+     *
+     * @param is_15ms true for 15 ms, false for 1 s
+     * @return true on success, false on I2C error
+     */
     bool setWakeupDelay15ms(bool is_15ms);
+
+    /**
+     * @brief Get BATFET LDO disable state in precharge stage (DIS_LDO, bit 2).
+     *
+     * @param disabled true if BATFET LDO mode is disabled during precharge
+     * @return true on success, false on I2C error
+     */
     bool getBatfetLdoDisabled(bool &disabled);
+
+    /**
+     * @brief Disable or enable BATFET LDO mode in precharge stage (DIS_LDO, bit 2).
+     *
+     * @param disable true to disable BATFET LDO mode during precharge
+     * @return true on success, false on I2C error
+     */
     bool setBatfetLdoDisabled(bool disable);
+
+    /**
+     * @brief Get OOA disable state in OTG mode (DIS_OTG_OOA, bit 1).
+     *
+     * @param disabled true if OOA is disabled in OTG mode
+     * @return true on success, false on I2C error
+     */
     bool getOoaOtgDisabled(bool &disabled);
+
+    /**
+     * @brief Disable or enable OOA in OTG mode (DIS_OTG_OOA, bit 1).
+     *
+     * @param disable true to disable OOA in OTG mode
+     * @return true on success, false on I2C error
+     */
     bool setOoaOtgDisabled(bool disable);
+
+    /**
+     * @brief Get OOA disable state in forward mode (DIS_FWD_OOA, bit 0).
+     *
+     * @param disabled true if OOA is disabled in forward mode
+     * @return true on success, false on I2C error
+     */
     bool getOoaForwardDisabled(bool &disabled);
+
+    /**
+     * @brief Disable or enable OOA in forward mode (DIS_FWD_OOA, bit 0).
+     *
+     * @param disable true to disable OOA in forward mode
+     * @return true on success, false on I2C error
+     */
     bool setOoaForwardDisabled(bool disable);
+
 
     // --- CHG_CTRL4 (REG 0x13) ---
     // [7] EN_ACDRV2        - External ACFET2-RBFET2 gate driver control (may be locked at 0)
