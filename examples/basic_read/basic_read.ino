@@ -34,7 +34,7 @@ Distributed as-is; no warranty is given.
 
 
 #include <Wire.h>
-#include "BQ25672.h"
+#include <BQ25672.h>
 
 BQ25672 chg(Wire);
 

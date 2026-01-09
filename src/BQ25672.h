@@ -171,6 +171,7 @@ public:
         V12 = 2, ///< 12 V
         V7 = 3   ///< 7 V
     };
+    
     /**
      * @brief Watchdog timer configuration.
      *
@@ -247,6 +248,7 @@ public:
         P0_9375 = 6, ///< 93.75% of VREG
         P1_0000 = 7  ///< 100.00% of VREG
     };
+
     /**
      * @brief VOC measurement deglitch delay.
      *
@@ -322,6 +324,7 @@ public:
         VregMinus100 = 6,  ///< VREG - 100 mV
         VregUnchanged = 7  ///< VREG unchanged
     };
+
     /**
      * @brief JEITA high-temperature charge current setting.
      *
@@ -407,6 +410,7 @@ public:
         Cneg10 = 0, ///< -10 °C (default)
         Cneg20 = 1  ///< -20 °C
     };
+
     /**
      * @brief Status register group 0.
      *
@@ -480,6 +484,7 @@ public:
         VbusStatus vbus_status = VbusStatus::NoInputOrBhotOrBcold; ///< Detected VBUS source type
         bool bc12_done = false; ///< BC1.2 detection completed
     };
+
     /**
      * @brief Status register group 3.
      *
@@ -571,6 +576,7 @@ public:
         MaxInputDetected = 2,     ///< Maximum input current detected
         Reserved = 3              ///< Reserved
     };
+
     /**
      * @brief Status register group 2.
      *
@@ -650,6 +656,7 @@ public:
         bool ts_warm = false; ///< TS entered warm range
         bool ts_hot = false; ///< TS entered hot range
     };
+
     /**
      * @brief Fault interrupt flag register group 0.
      *
@@ -751,6 +758,7 @@ public:
         bool ts_warm_masked = false; ///< Mask TS warm interrupt
         bool ts_hot_masked = false; ///< Mask TS hot interrupt
     };
+
     /**
      * @brief Fault interrupt mask register group 0.
      *
@@ -858,6 +866,7 @@ public:
         bool vac2_disabled = false; ///< Disable VAC2 voltage measurement
         bool vac1_disabled = false; ///< Disable VAC1 voltage measurement
     };
+
     /**
      * @brief DP (D+) DAC output configuration.
      *
@@ -1071,7 +1080,6 @@ public:
      */
     bool setInputCurrentLimit_mA(uint16_t ma);
 
-
     // --- PRECHG_CTRL (REG 0x08) ---
     // [7:6] VBAT_LOWV_1:0 - Precharge to fast-charge threshold as a ratio of VREG
     // [5:0] IPRECHG_5:0  - Precharge current limit (40 mA step),
@@ -1193,6 +1201,7 @@ public:
      * @return true on success, false on I2C error
      */
     bool setTerminationCurrent_mA(uint16_t ma);
+
     // --- RECHG_CTRL (REG 0x0A) ---
     // [7:6] CELL_1:0   - Battery cell count (1S..4S)
     // [5:4] TRECHG_1:0 - Battery recharge deglitch time
@@ -1294,6 +1303,7 @@ public:
      * @return true on success, false on I2C error
      */
     bool setOtgVoltage_mV(uint16_t mv);
+
     // --- IOTG (REG 0x0D) ---
     // [7]   PRECHG_TMR - Pre-charge safety timer (0: 2 hrs, 1: 0.5 hrs)
     // [6:0] IOTG_6:0   - OTG current limit (40 mA step), range 160..3360 mA, clamped low.
@@ -1457,6 +1467,7 @@ public:
      * @return true on success, false on I2C error
      */
     bool setTimer2xEnabled(bool enable);
+
     // --- Charger control ---
 
     // --- CHG_CTRL0 (REG 0x0F) ---
@@ -1656,6 +1667,7 @@ public:
      * @return true on success, false on I2C error
      */
     bool setWatchdogTimer(WatchdogTimer t);
+
     // --- CHG_CTRL2 (REG 0x11) ---
     // [7]   FORCE_INDET    - Force D+/D- detection (self-clearing)
     // [6]   AUTO_INDET_EN  - Automatic D+/D- detection enable on VBUS plug-in
@@ -1934,7 +1946,6 @@ public:
      */
     bool setOoaForwardDisabled(bool disable);
 
-
     // --- CHG_CTRL4 (REG 0x13) ---
     // [7] EN_ACDRV2        - External ACFET2-RBFET2 gate driver control (may be locked at 0)
     // [6] EN_ACDRV1        - External ACFET1-RBFET1 gate driver control (may be locked at 0)
@@ -1945,21 +1956,150 @@ public:
     // [1] FORCE_VINDPM_DET - Force VINDPM detection (self-clearing)
     // [0] EN_IBUS_OCP      - Enable IBUS_OCP in forward mode
 
+    /**
+     * @brief Read raw CHG_CTRL4 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getChargerControl4Raw(uint8_t &out);
+
+    /**
+     * @brief Get external gate driver 2 enable state (EN_ACDRV2, bit 7).
+     *
+     * Controls the external ACFET2/RBFET2 gate driver output.
+     * Note: This bit may be permanently locked to 0 depending on device configuration.
+     *
+     * @param enabled true if ACDRV2 is enabled
+     * @return true on success, false on I2C error
+     */
     bool getAcdrv2Enabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable external gate driver 2 (EN_ACDRV2, bit 7).
+     *
+     * @param enable true to enable ACDRV2
+     * @return true on success, false on I2C error
+     */
     bool setAcdrv2Enabled(bool enable);
+
+    /**
+     * @brief Get external gate driver 1 enable state (EN_ACDRV1, bit 6).
+     *
+     * Controls the external ACFET1/RBFET1 gate driver output.
+     * Note: This bit may be permanently locked to 0 depending on device configuration.
+     *
+     * @param enabled true if ACDRV1 is enabled
+     * @return true on success, false on I2C error
+     */
     bool getAcdrv1Enabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable external gate driver 1 (EN_ACDRV1, bit 6).
+     *
+     * @param enable true to enable ACDRV1
+     * @return true on success, false on I2C error
+     */
     bool setAcdrv1Enabled(bool enable);
+
+    /**
+     * @brief Get switching PWM frequency selection (PWM_FREQ, bit 5).
+     *
+     * @param f Output PWM frequency setting
+     * @return true on success, false on I2C error
+     */
     bool getPwmFrequency(PwmFrequency &f);
+
+    /**
+     * @brief Set switching PWM frequency selection (PWM_FREQ, bit 5).
+     *
+     * Affects efficiency, EMI, and external component requirements.
+     *
+     * @param f Desired PWM frequency setting
+     * @return true on success, false on I2C error
+     */
     bool setPwmFrequency(PwmFrequency f);
+
+    /**
+     * @brief Get STAT pin disable state (DIS_STAT, bit 4).
+     *
+     * @param disabled true if STAT pin output is disabled
+     * @return true on success, false on I2C error
+     */
     bool getStatPinDisabled(bool &disabled);
+
+    /**
+     * @brief Disable or enable STAT pin output (DIS_STAT, bit 4).
+     *
+     * @param disable true to disable STAT pin output
+     * @return true on success, false on I2C error
+     */
     bool setStatPinDisabled(bool disable);
+
+    /**
+     * @brief Get VSYS short hiccup protection disable state (DIS_VSYS_SHORT, bit 3).
+     *
+     * When disabled is true, the forward mode VSYS short hiccup protection is disabled.
+     *
+     * @param disabled true if protection is disabled
+     * @return true on success, false on I2C error
+     */
     bool getVsysShortProtectionDisabled(bool &disabled);
+
+    /**
+     * @brief Disable or enable VSYS short hiccup protection (DIS_VSYS_SHORT, bit 3).
+     *
+     * @warning Disabling short-circuit protection can damage hardware.
+     *
+     * @param disable true to disable protection
+     * @return true on success, false on I2C error
+     */
     bool setVsysShortProtectionDisabled(bool disable);
+
+    /**
+     * @brief Get VOTG under-voltage hiccup protection disable state (DIS_VOTG_UVP, bit 2).
+     *
+     * @param disabled true if OTG VOTG UVP hiccup protection is disabled
+     * @return true on success, false on I2C error
+     */
     bool getVotgUvpProtectionDisabled(bool &disabled);
+
+    /**
+     * @brief Disable or enable OTG VOTG UVP hiccup protection (DIS_VOTG_UVP, bit 2).
+     *
+     * @warning Disabling UVP protection can lead to unstable OTG operation.
+     *
+     * @param disable true to disable protection
+     * @return true on success, false on I2C error
+     */
     bool setVotgUvpProtectionDisabled(bool disable);
+
+    /**
+     * @brief Trigger VINDPM detection (FORCE_VINDPM_DET, bit 1).
+     *
+     * Writing a logic '1' forces the device to re-run VINDPM detection.
+     * The bit is self-clearing.
+     *
+     * @return true on success, false on I2C error
+     */
     bool triggerVindpmDetection(); // Bit 1: FORCE_VINDPM_DET (write 1 to trigger, then it resets to 0)
+
+    /**
+     * @brief Get IBUS over-current protection enable (EN_IBUS_OCP, bit 0).
+     *
+     * Controls whether IBUS_OCP is active in forward mode.
+     *
+     * @param enabled true if enabled
+     * @return true on success, false on I2C error
+     */
     bool getIbusOcpEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable IBUS over-current protection in forward mode (EN_IBUS_OCP, bit 0).
+     *
+     * @param enable true to enable IBUS_OCP
+     * @return true on success, false on I2C error
+     */
     bool setIbusOcpEnabled(bool enable);
 
     // --- CHG_CTRL5 (REG 0x14) ---
@@ -1973,18 +2113,124 @@ public:
     //
     // Note: If SFET_PRESENT=0, some ship-FET related bits in other registers may be locked to 0.
 
+    /**
+     * @brief Read raw CHG_CTRL5 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getChargerControl5Raw(uint8_t &out);
+
+    /**
+     * @brief Get Ship FET populated indicator (SFET_PRESENT, bit 7).
+     *
+     * When cleared, ship-FET related features may be unavailable
+     * and certain control bits in other registers can be locked to 0.
+     *
+     * @param present true if Ship FET is indicated as present
+     * @return true on success, false on I2C error
+     */
     bool getShipFetPresent(bool &present); // [7] SFET_PRESENT
+
+    /**
+     * @brief Set Ship FET populated indicator (SFET_PRESENT, bit 7).
+     *
+     * This setting is hardware/board-dependent. In many designs it should
+     * match whether the external Ship FET is actually populated.
+     *
+     * @param present true if Ship FET is present
+     * @return true on success, false on I2C error
+     */
     bool setShipFetPresent(bool present);
+
+    /**
+     * @brief Get IBAT discharge current sensing enable (EN_IBAT, bit 5).
+     *
+     * Enables current sensing for battery discharge current (IBAT).
+     *
+     * @param enabled true if IBAT discharge sensing is enabled
+     * @return true on success, false on I2C error
+     */
     bool getIbatDischargeSensingEnabled(bool &enabled); // [5] EN_IBAT
+
+    /**
+     * @brief Enable or disable IBAT discharge current sensing (EN_IBAT, bit 5).
+     *
+     * @param enable true to enable discharge current sensing
+     * @return true on success, false on I2C error
+     */
     bool setIbatDischargeSensingEnabled(bool enable);
+
+    /**
+     * @brief Get OTG-mode battery discharge current regulation (IBAT_REG[4:3]).
+     *
+     * @param r Output OTG discharge current regulation setting
+     * @return true on success, false on I2C error
+     */
     bool getIbatRegulationOtg(IbatRegOtg &r); // [4:3] IBAT_REG
+
+    /**
+     * @brief Set OTG-mode battery discharge current regulation (IBAT_REG[4:3]).
+     *
+     * @param r Desired OTG discharge current regulation setting
+     * @return true on success, false on I2C error
+     */
     bool setIbatRegulationOtg(IbatRegOtg r);
+
+    /**
+     * @brief Get internal IINDPM regulation enable (EN_IINDPM, bit 2).
+     *
+     * When enabled, the device can regulate input current internally
+     * based on the programmed IINDPM limit.
+     *
+     * @param enabled true if internal IINDPM is enabled
+     * @return true on success, false on I2C error
+     */
     bool getInternalIindpmEnabled(bool &enabled); // [2] EN_IINDPM
+
+    /**
+     * @brief Enable or disable internal IINDPM regulation (EN_IINDPM, bit 2).
+     *
+     * @param enable true to enable internal IINDPM regulation
+     * @return true on success, false on I2C error
+     */
     bool setInternalIindpmEnabled(bool enable);
+
+    /**
+     * @brief Get external ILIM_HIZ input regulation enable (EN_EXTILIM, bit 1).
+     *
+     * When enabled, the input current limit can be influenced by the
+     * external ILIM_HIZ pin (hardware-dependent behavior).
+     *
+     * @param enabled true if external ILIM is enabled
+     * @return true on success, false on I2C error
+     */
     bool getExternalIlimEnabled(bool &enabled); // [1] EN_EXTILIM
+
+    /**
+     * @brief Enable or disable external ILIM_HIZ input regulation (EN_EXTILIM, bit 1).
+     *
+     * @param enable true to enable external ILIM regulation
+     * @return true on success, false on I2C error
+     */
     bool setExternalIlimEnabled(bool enable);
+
+    /**
+     * @brief Get battery discharge over-current protection enable (EN_BATOC, bit 0).
+     *
+     * Controls OCP for battery discharging current.
+     *
+     * @param enabled true if battery discharge OCP is enabled
+     * @return true on success, false on I2C error
+     */
     bool getBatteryDischargeOcpEnabled(bool &enabled); // [0] EN_BATOC
+
+    /**
+     * @brief Enable or disable battery discharge over-current protection (EN_BATOC, bit 0).
+     *
+     * @param enable true to enable battery discharge OCP
+     * @return true on success, false on I2C error
+     */
     bool setBatteryDischargeOcpEnabled(bool enable);
 
     // --- MPPT / temperature / NTC ---
@@ -1995,25 +2241,128 @@ public:
     // [2:1] VOC_RATE_1:0 - Interval between VOC measurements
     // [0]   EN_MPPT      - Enable MPPT VOC measurement
 
+    /**
+     * @brief Read raw MPPT_CTRL register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getMpptControlRaw(uint8_t &out);
 
     // [0] EN_MPPT
+
+    /**
+     * @brief Get MPPT VOC measurement enable state (EN_MPPT, bit 0).
+     *
+     * Enables periodic open-circuit voltage (VOC) measurements used
+     * for MPPT-related input voltage regulation behavior.
+     *
+     * @param enabled true if MPPT VOC measurement is enabled
+     * @return true on success, false on I2C error
+     */
     bool getMpptEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable MPPT VOC measurement (EN_MPPT, bit 0).
+     *
+     * @param enable true to enable MPPT VOC measurement
+     * @return true on success, false on I2C error
+     */
     bool setMpptEnabled(bool enable);
 
     // [7:5] VOC_PCT
+
+    /**
+     * @brief Get VOC percentage setting (VOC_PCT[7:5]).
+     *
+     * This setting defines VINDPM as a fraction of the measured
+     * open-circuit voltage (VOC) on VBUS.
+     *
+     * @param p Output VOC percentage selection
+     * @return true on success, false on I2C error
+     */
     bool getVocPct(VocPct &p);
+
+    /**
+     * @brief Set VOC percentage setting (VOC_PCT[7:5]).
+     *
+     * @param p Desired VOC percentage selection
+     * @return true on success, false on I2C error
+     */
     bool setVocPct(VocPct p);
+
+    /**
+     * @brief Get VOC percentage as permille (‰).
+     *
+     * Convenience helper that converts the enum selection
+     * into a numeric value in permille (0..1000).
+     *
+     * @param permille Output value in permille (‰)
+     * @return true on success, false on I2C error
+     */
     bool getVocPct_permille(uint16_t &permille);
 
     // [4:3] VOC_DLY
+
+    /**
+     * @brief Get VOC measurement delay setting (VOC_DLY[4:3]).
+     *
+     * Defines the delay before VOC is sampled after the converter
+     * stops switching.
+     *
+     * @param d Output VOC delay selection
+     * @return true on success, false on I2C error
+     */
     bool getVocDelay(VocDelay &d);
+
+    /**
+     * @brief Set VOC measurement delay setting (VOC_DLY[4:3]).
+     *
+     * @param d Desired VOC delay selection
+     * @return true on success, false on I2C error
+     */
     bool setVocDelay(VocDelay d);
+
+    /**
+     * @brief Get VOC delay in milliseconds.
+     *
+     * Convenience helper that converts the enum selection
+     * into a numeric delay value.
+     *
+     * @param ms Output delay in milliseconds
+     * @return true on success, false on I2C error
+     */
     bool getVocDelay_ms(uint32_t &ms);
 
     // [2:1] VOC_RATE
+
+    /**
+     * @brief Get VOC measurement interval setting (VOC_RATE[2:1]).
+     *
+     * Defines how often VOC measurements are performed.
+     *
+     * @param r Output VOC rate selection
+     * @return true on success, false on I2C error
+     */
     bool getVocRate(VocRate &r);
+
+    /**
+     * @brief Set VOC measurement interval setting (VOC_RATE[2:1]).
+     *
+     * @param r Desired VOC rate selection
+     * @return true on success, false on I2C error
+     */
     bool setVocRate(VocRate r);
+
+    /**
+     * @brief Get VOC measurement interval in seconds.
+     *
+     * Convenience helper that converts the enum selection
+     * into a numeric interval value.
+     *
+     * @param s Output interval in seconds
+     * @return true on success, false on I2C error
+     */
     bool getVocRate_s(uint32_t &s);
 
     // --- TEMP_CTRL (REG 0x16) ---
@@ -2024,28 +2373,133 @@ public:
     // [1]   VAC2_PD_EN  - Enable VAC2 pull-down resistor
     // [0]   reserved    - preserved
 
+    /**
+     * @brief Read raw TEMP_CTRL register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getTemperatureControlRaw(uint8_t &out);
 
     // [7:6] TREG
+
+    /**
+     * @brief Get thermal regulation threshold selection (TREG[7:6]).
+     *
+     * Determines the temperature at which the device starts thermal regulation
+     * by reducing charge current / power to limit die temperature.
+     *
+     * @param t Output thermal regulation threshold selection
+     * @return true on success, false on I2C error
+     */
     bool getThermalRegThreshold(ThermalRegThreshold &t);
+
+    /**
+     * @brief Set thermal regulation threshold selection (TREG[7:6]).
+     *
+     * @param t Desired thermal regulation threshold selection
+     * @return true on success, false on I2C error
+     */
     bool setThermalRegThreshold(ThermalRegThreshold t);
+
+    /**
+     * @brief Get thermal regulation threshold in degrees Celsius.
+     *
+     * Convenience helper that converts the enum selection
+     * into a numeric temperature value.
+     *
+     * @param celsius Output temperature in °C
+     * @return true on success, false on I2C error
+     */
     bool getThermalRegThreshold_C(uint16_t &celsius);
 
     // [5:4] TSHUT
+
+    /**
+     * @brief Get thermal shutdown threshold selection (TSHUT[5:4]).
+     *
+     * Determines the temperature at which the device shuts down
+     * to protect itself from overheating.
+     *
+     * @param t Output thermal shutdown threshold selection
+     * @return true on success, false on I2C error
+     */
     bool getThermalShutdownThreshold(ThermalShutdownThreshold &t);
+
+    /**
+     * @brief Set thermal shutdown threshold selection (TSHUT[5:4]).
+     *
+     * @param t Desired thermal shutdown threshold selection
+     * @return true on success, false on I2C error
+     */
     bool setThermalShutdownThreshold(ThermalShutdownThreshold t);
+
+    /**
+     * @brief Get thermal shutdown threshold in degrees Celsius.
+     *
+     * Convenience helper that converts the enum selection
+     * into a numeric temperature value.
+     *
+     * @param celsius Output temperature in °C
+     * @return true on success, false on I2C error
+     */
     bool getThermalShutdownThreshold_C(uint16_t &celsius);
 
     // [3] VBUS_PD_EN
+
+    /**
+     * @brief Get VBUS pull-down resistor enable state (VBUS_PD_EN, bit 3).
+     *
+     * When enabled, an internal pull-down resistor (approx. 6 kΩ)
+     * is applied to VBUS.
+     *
+     * @param enabled true if VBUS pull-down is enabled
+     * @return true on success, false on I2C error
+     */
     bool getVbusPullDownEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable the VBUS pull-down resistor (VBUS_PD_EN, bit 3).
+     *
+     * @param enable true to enable VBUS pull-down
+     * @return true on success, false on I2C error
+     */
     bool setVbusPullDownEnabled(bool enable);
 
     // [2] VAC1_PD_EN
+
+    /**
+     * @brief Get VAC1 pull-down resistor enable state (VAC1_PD_EN, bit 2).
+     *
+     * @param enabled true if VAC1 pull-down is enabled
+     * @return true on success, false on I2C error
+     */
     bool getVac1PullDownEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable the VAC1 pull-down resistor (VAC1_PD_EN, bit 2).
+     *
+     * @param enable true to enable VAC1 pull-down
+     * @return true on success, false on I2C error
+     */
     bool setVac1PullDownEnabled(bool enable);
 
     // [1] VAC2_PD_EN
+
+    /**
+     * @brief Get VAC2 pull-down resistor enable state (VAC2_PD_EN, bit 1).
+     *
+     * @param enabled true if VAC2 pull-down is enabled
+     * @return true on success, false on I2C error
+     */
     bool getVac2PullDownEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable the VAC2 pull-down resistor (VAC2_PD_EN, bit 1).
+     *
+     * @param enable true to enable VAC2 pull-down
+     * @return true on success, false on I2C error
+     */
     bool setVac2PullDownEnabled(bool enable);
 
     // --- NTC_CTRL0 (REG 0x17) ---
@@ -2054,18 +2508,72 @@ public:
     // [2:1] JEITA_ISETC_1:0  - JEITA low temp (TCOLD–TCOOL) charge current setting
     // [0]   reserved         - preserved
 
+    /**
+     * @brief Read raw NTC_CTRL0 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getNtcControl0Raw(uint8_t &out);
 
     // [7:5] JEITA_VSET
+
+    /**
+     * @brief Get JEITA high-temperature charge voltage setting (JEITA_VSET[7:5]).
+     *
+     * Applies when battery temperature is in the high JEITA range (TWARN–THOT).
+     *
+     * @param v Output JEITA high-temperature voltage setting
+     * @return true on success, false on I2C error
+     */
     bool getJeitaVsetHigh(JeitaVsetHigh &v);
+
+    /**
+     * @brief Set JEITA high-temperature charge voltage setting (JEITA_VSET[7:5]).
+     *
+     * @param v Desired JEITA high-temperature voltage setting
+     * @return true on success, false on I2C error
+     */
     bool setJeitaVsetHigh(JeitaVsetHigh v);
 
     // [4:3] JEITA_ISETH
+
+    /**
+     * @brief Get JEITA high-temperature charge current setting (JEITA_ISETH[4:3]).
+     *
+     * Applies when battery temperature is in the high JEITA range (TWARN–THOT).
+     *
+     * @param i Output JEITA high-temperature current setting
+     * @return true on success, false on I2C error
+     */
     bool getJeitaIsetHigh(JeitaIsetHigh &i);
+
+    /**
+     * @brief Set JEITA high-temperature charge current setting (JEITA_ISETH[4:3]).
+     *
+     * @param i Desired JEITA high-temperature current setting
+     * @return true on success, false on I2C error
+     */
     bool setJeitaIsetHigh(JeitaIsetHigh i);
 
     // [2:1] JEITA_ISETC
+
+    /**
+     * @brief Get JEITA cold-temperature charge current setting (JEITA_ISETC[2:1]).
+     *
+     * Applies when battery temperature is in the low JEITA range (TCOLD–TCOOL).
+     *
+     * @param i Output JEITA cold-temperature current setting
+     * @return true on success, false on I2C error
+     */
     bool getJeitaIsetCold(JeitaIsetCold &i);
+
+    /**
+     * @brief Set JEITA cold-temperature charge current setting (JEITA_ISETC[2:1]).
+     *
+     * @param i Desired JEITA cold-temperature current setting
+     * @return true on success, false on I2C error
+     */
     bool setJeitaIsetCold(JeitaIsetCold i);
 
     // --- NTC_CTRL1 (REG 0x18) ---
@@ -2075,39 +2583,171 @@ public:
     // [1]   BCOLD       - OTG mode TS COLD temperature threshold
     // [0]   TS_IGNORE   - Ignore TS feedback (TS always considered good)
 
+    /**
+     * @brief Read raw NTC_CTRL1 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getNtcControl1Raw(uint8_t &out);
 
     // [7:6] TS_COOL
+
+    /**
+     * @brief Get TS cool threshold selection (TS_COOL[7:6]).
+     *
+     * Defines the JEITA VT2 rising threshold as a percentage of REGN.
+     * The approximate temperature depends on the external NTC network.
+     *
+     * @param t Output TS cool threshold selection
+     * @return true on success, false on I2C error
+     */
     bool getTsCoolThreshold(TsCoolThreshold &t);
+
+    /**
+     * @brief Set TS cool threshold selection (TS_COOL[7:6]).
+     *
+     * @param t Desired TS cool threshold selection
+     * @return true on success, false on I2C error
+     */
     bool setTsCoolThreshold(TsCoolThreshold t);
 
-    // Optional helper: approximate temp in °C for TS_COOL (based on the datasheet note)
+    /**
+     * @brief Get approximate TS cool threshold temperature in °C.
+     *
+     * Convenience helper returning an approximate temperature based on
+     * datasheet notes. The actual temperature depends on the NTC type,
+     * bias resistors, and board design.
+     *
+     * @param celsius Output approximate temperature in °C
+     * @return true on success, false on I2C error
+     */
     bool getTsCoolApprox_C(int16_t &celsius);
 
     // [5:4] TS_WARM
+
+    /**
+     * @brief Get TS warm threshold selection (TS_WARM[5:4]).
+     *
+     * Defines the JEITA VT3 falling threshold as a percentage of REGN.
+     * The approximate temperature depends on the external NTC network.
+     *
+     * @param t Output TS warm threshold selection
+     * @return true on success, false on I2C error
+     */
     bool getTsWarmThreshold(TsWarmThreshold &t);
+
+    /**
+     * @brief Set TS warm threshold selection (TS_WARM[5:4]).
+     *
+     * @param t Desired TS warm threshold selection
+     * @return true on success, false on I2C error
+     */
     bool setTsWarmThreshold(TsWarmThreshold t);
 
-    // Optional helper: approximate temp in °C for TS_WARM (based on the datasheet note)
+    /**
+     * @brief Get approximate TS warm threshold temperature in °C.
+     *
+     * Convenience helper returning an approximate temperature based on
+     * datasheet notes. The actual temperature depends on the NTC type,
+     * bias resistors, and board design.
+     *
+     * @param celsius Output approximate temperature in °C
+     * @return true on success, false on I2C error
+     */
     bool getTsWarmApprox_C(int16_t &celsius);
 
     // [3:2] BHOT
+
+    /**
+     * @brief Get OTG hot temperature threshold selection (BHOT[3:2]).
+     *
+     * Defines the TS HOT threshold used in OTG mode.
+     *
+     * @param t Output OTG hot threshold selection
+     * @return true on success, false on I2C error
+     */
     bool getOtgHotThreshold(OtgHotThreshold &t);
+
+    /**
+     * @brief Set OTG hot temperature threshold selection (BHOT[3:2]).
+     *
+     * @param t Desired OTG hot threshold selection
+     * @return true on success, false on I2C error
+     */
     bool setOtgHotThreshold(OtgHotThreshold t);
+
+    /**
+     * @brief Get OTG hot threshold as an approximate temperature in °C.
+     *
+     * Convenience helper that maps the enum selection to a numeric temperature.
+     * If the feature is disabled, the @p disabled flag is set accordingly.
+     *
+     * @param celsius Output temperature in °C (approximate)
+     * @param disabled true if OTG hot threshold protection is disabled
+     * @return true on success, false on I2C error
+     */
     bool getOtgHotThreshold_C(int16_t &celsius, bool &disabled);
 
     // [1] BCOLD
+
+    /**
+     * @brief Get OTG cold temperature threshold selection (BCOLD, bit 1).
+     *
+     * Defines the TS COLD threshold used in OTG mode.
+     *
+     * @param t Output OTG cold threshold selection
+     * @return true on success, false on I2C error
+     */
     bool getOtgColdThreshold(OtgColdThreshold &t);
+
+    /**
+     * @brief Set OTG cold temperature threshold selection (BCOLD, bit 1).
+     *
+     * @param t Desired OTG cold threshold selection
+     * @return true on success, false on I2C error
+     */
     bool setOtgColdThreshold(OtgColdThreshold t);
 
     // [0] TS_IGNORE
+
+    /**
+     * @brief Get TS ignore enable state (TS_IGNORE, bit 0).
+     *
+     * When enabled, TS feedback is ignored and the thermistor input
+     * is always considered valid ("good").
+     *
+     * @warning Ignoring TS feedback disables an important battery safety mechanism.
+     *
+     * @param enabled true if TS feedback is ignored
+     * @return true on success, false on I2C error
+     */
     bool getTsIgnoreEnabled(bool &enabled);
+
+    /**
+     * @brief Enable or disable TS ignore mode (TS_IGNORE, bit 0).
+     *
+     * @warning Enabling TS ignore can allow charging outside safe temperature limits.
+     *
+     * @param enable true to ignore TS feedback
+     * @return true on success, false on I2C error
+     */
     bool setTsIgnoreEnabled(bool enable);
 
     // --- ICO_ILIM (REG 0x19) ---
     // ICO_ILIM_8:0 (read-only): Input current limit obtained from ICO or ILIM_HIZ pin setting
     // 0 mA offset, 10 mA step, range 100..3300 mA, clamped low.
 
+    /**
+     * @brief Read ICO/ILIM-derived input current limit in milliamperes.
+     *
+     * Returns the effective input current limit determined by the
+     * Input Current Optimizer (ICO) algorithm or the external ILIM_HIZ pin.
+     * This value is read-only.
+     *
+     * @param ma Output current limit in mA
+     * @return true on success, false on I2C error
+     */
     bool getIcoInputCurrentLimit_mA(uint16_t &ma);
 
     // --- Status registers ---
@@ -2122,7 +2762,22 @@ public:
     // [1] AC1_PRESENT_STAT   - VAC1 present
     // [0] VBUS_PRESENT_STAT  - VBUS present
 
+    /**
+     * @brief Read raw STAT0 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getStatus0Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode STAT0 into a structured representation.
+     *
+     * Populates the provided Stat0 structure with decoded bit fields.
+     *
+     * @param s Output decoded status structure
+     * @return true on success, false on I2C error
+     */
     bool getStatus0(Stat0 &s);
 
     // --- STAT1 (REG 0x1C) ---
@@ -2130,7 +2785,23 @@ public:
     // [4:1] VBUS_STAT_3:0    - VBUS status
     // [0]   BC1_2_DONE_STAT  - BC1.2 / non-standard detection done
 
+    /**
+     * @brief Read raw STAT1 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getStatus1Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode STAT1 into a structured representation.
+     *
+     * Populates the provided Stat1 structure with decoded charge state,
+     * VBUS status, and BC1.2 detection completion flag.
+     *
+     * @param s Output decoded status structure
+     * @return true on success, false on I2C error
+     */
     bool getStatus1(Stat1 &s);
 
     // --- STAT2 (REG 0x1D) ---
@@ -2140,7 +2811,23 @@ public:
     // [1]   DPDM_STAT           - D+/D- detection ongoing
     // [0]   VBAT_PRESENT_STAT   - Battery present (VBAT > VBAT_UVLOZ)
 
+    /**
+     * @brief Read raw STAT2 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getStatus2Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode STAT2 into a structured representation.
+     *
+     * Populates the provided Stat2 structure with ICO state,
+     * thermal regulation, DPDM activity, and battery presence.
+     *
+     * @param s Output decoded status structure
+     * @return true on success, false on I2C error
+     */
     bool getStatus2(Stat2 &s);
 
     // --- STAT3 (REG 0x1E) ---
@@ -2153,7 +2840,23 @@ public:
     // [1] PRECHG_TMR_STAT   - Pre-charge safety timer expired
     // [0] reserved
 
+    /**
+     * @brief Read raw STAT3 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getStatus3Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode STAT3 into a structured representation.
+     *
+     * Populates the provided Stat3 structure with decoded flags
+     * including ADC completion, VSYSMIN regulation, and timer expirations.
+     *
+     * @param s Output decoded status structure
+     * @return true on success, false on I2C error
+     */
     bool getStatus3(Stat3 &s);
 
     // --- STAT4 (REG 0x1F) ---
@@ -2164,8 +2867,34 @@ public:
     // [1] TS_WARM_STAT     - TS in warm range
     // [0] TS_HOT_STAT      - TS in hot range
 
+    /**
+     * @brief Read raw STAT4 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getStatus4Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode STAT4 into a structured representation.
+     *
+     * Populates the provided Stat4 structure with decoded OTG low-battery
+     * and TS (thermistor / JEITA range) status flags.
+     *
+     * @param s Output decoded status structure
+     * @return true on success, false on I2C error
+     */
     bool getStatus4(Stat4 &s);
+
+    /**
+     * @brief Convert STAT4 TS bits into a single temperature range classification.
+     *
+     * Convenience helper that maps the TS flags from Stat4 into a TsRange enum.
+     * If multiple TS bits are set at the same time, TsRange::Invalid is returned.
+     *
+     * @param s Decoded STAT4 structure
+     * @return TS temperature range classification
+     */
     TsRange getTsRangeFromStat4(const Stat4 &s);
 
     // --- Fault status ---
@@ -2180,8 +2909,30 @@ public:
     // [1] VAC2_OVP_STAT   - VAC2 over-voltage protection active
     // [0] VAC1_OVP_STAT   - VAC1 over-voltage protection active
 
+    /**
+     * @brief Read raw FAULT0 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getFault0Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode FAULT0 into a structured representation.
+     *
+     * Populates the provided Fault0 structure with decoded protection states.
+     *
+     * @param f Output decoded fault structure
+     * @return true on success, false on I2C error
+     */
     bool getFault0(Fault0 &f);
+
+    /**
+     * @brief Check if any FAULT0 protection is currently active.
+     *
+     * @param f Decoded FAULT0 structure
+     * @return true if at least one FAULT0 bit is active, otherwise false
+     */
     bool anyFault0Active(const Fault0 &f);
 
     // --- FAULT1 (REG 0x21) ---
@@ -2193,8 +2944,30 @@ public:
     // [2] TSHUT_STAT       - Thermal shutdown protection active
     // [1:0] reserved
 
+    /**
+     * @brief Read raw FAULT1 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getFault1Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode FAULT1 into a structured representation.
+     *
+     * Populates the provided Fault1 structure with decoded protection states.
+     *
+     * @param f Output decoded fault structure
+     * @return true on success, false on I2C error
+     */
     bool getFault1(Fault1 &f);
+
+    /**
+     * @brief Check if any FAULT1 protection is currently active.
+     *
+     * @param f Decoded FAULT1 structure
+     * @return true if at least one FAULT1 bit is active, otherwise false
+     */
     bool anyFault1Active(const Fault1 &f);
 
     // --- Charger flags ---
@@ -2209,8 +2982,31 @@ public:
     // [1] AC1_PRESENT_FLAG   - VAC1 present status changed
     // [0] VBUS_PRESENT_FLAG  - VBUS present status changed
 
+    /**
+     * @brief Read raw FLAG0 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getFlag0Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode FLAG0 into a structured representation.
+     *
+     * FLAG registers are edge/event indicators (typically latched)
+     * related to status changes and rising-edge detections.
+     *
+     * @param f Output decoded flag structure
+     * @return true on success, false on I2C error
+     */
     bool getFlag0(Flag0 &f);
+
+    /**
+     * @brief Check if any FLAG0 event is active.
+     *
+     * @param f Decoded FLAG0 structure
+     * @return true if at least one FLAG0 bit is set, otherwise false
+     */
     bool anyFlag0Active(const Flag0 &f);
 
     // --- FLAG1 (REG 0x23) ---
@@ -2223,8 +3019,31 @@ public:
     // [1] VBAT_PRESENT_FLAG  - VBAT present status changed
     // [0] BC1_2_DONE_FLAG    - BC1.2 detection status changed
 
+    /**
+     * @brief Read raw FLAG1 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getFlag1Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode FLAG1 into a structured representation.
+     *
+     * Includes charging state changes, ICO changes, VBUS status changes,
+     * thermal regulation events, and BC1.2 completion changes.
+     *
+     * @param f Output decoded flag structure
+     * @return true on success, false on I2C error
+     */
     bool getFlag1(Flag1 &f);
+
+    /**
+     * @brief Check if any FLAG1 event is active.
+     *
+     * @param f Decoded FLAG1 structure
+     * @return true if at least one FLAG1 bit is set, otherwise false
+     */
     bool anyFlag1Active(const Flag1 &f);
 
     // --- FLAG2 (REG 0x24) ---
@@ -2237,8 +3056,31 @@ public:
     // [1] PRECHG_TMR_FLAG    - Pre-charge timer expired event
     // [0] TOPOFF_TMR_FLAG    - Top-off timer expired event
 
+    /**
+     * @brief Read raw FLAG2 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getFlag2Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode FLAG2 into a structured representation.
+     *
+     * Includes DPDM completion, ADC one-shot completion, VSYSMIN transitions,
+     * and charge phase timer expiration events.
+     *
+     * @param f Output decoded flag structure
+     * @return true on success, false on I2C error
+     */
     bool getFlag2(Flag2 &f);
+
+    /**
+     * @brief Check if any FLAG2 event is active.
+     *
+     * @param f Decoded FLAG2 structure
+     * @return true if at least one FLAG2 bit is set, otherwise false
+     */
     bool anyFlag2Active(const Flag2 &f);
 
     // --- FLAG3 (REG 0x25) ---
@@ -2249,8 +3091,30 @@ public:
     // [1] TS_WARM_FLAG      - TS crossed warm threshold (T3)
     // [0] TS_HOT_FLAG       - TS crossed hot threshold (T5)
 
+    /**
+     * @brief Read raw FLAG3 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getFlag3Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode FLAG3 into a structured representation.
+     *
+     * Includes OTG low-battery events and TS threshold crossing events.
+     *
+     * @param f Output decoded flag structure
+     * @return true on success, false on I2C error
+     */
     bool getFlag3(Flag3 &f);
+
+    /**
+     * @brief Check if any FLAG3 event is active.
+     *
+     * @param f Decoded FLAG3 structure
+     * @return true if at least one FLAG3 bit is set, otherwise false
+     */
     bool anyFlag3Active(const Flag3 &f);
 
     // --- Fault flags ---
@@ -2265,8 +3129,31 @@ public:
     // [1] VAC2_OVP_FLAG   - Enter VAC2 OVP event
     // [0] VAC1_OVP_FLAG   - Enter VAC1 OVP event
 
+    /**
+     * @brief Read raw FAULT_FLAG0 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getFaultFlag0Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode FAULT_FLAG0 into a structured representation.
+     *
+     * Fault flag registers indicate fault events (typically latched)
+     * such as entering a protection state.
+     *
+     * @param f Output decoded fault-flag structure
+     * @return true on success, false on I2C error
+     */
     bool getFaultFlag0(FaultFlag0 &f);
+
+    /**
+     * @brief Check if any FAULT_FLAG0 event is active.
+     *
+     * @param f Decoded FAULT_FLAG0 structure
+     * @return true if at least one FAULT_FLAG0 bit is set, otherwise false
+     */
     bool anyFaultFlag0Active(const FaultFlag0 &f);
 
     // --- FAULT_FLAG1 (REG 0x27) ---
@@ -2278,8 +3165,30 @@ public:
     // [2] TSHUT_FLAG       - Thermal shutdown threshold event
     // [1:0] reserved
 
+    /**
+     * @brief Read raw FAULT_FLAG1 register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getFaultFlag1Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode FAULT_FLAG1 into a structured representation.
+     *
+     * Includes VSYS protection events, OTG stop events, and thermal shutdown events.
+     *
+     * @param f Output decoded fault-flag structure
+     * @return true on success, false on I2C error
+     */
     bool getFaultFlag1(FaultFlag1 &f);
+
+    /**
+     * @brief Check if any FAULT_FLAG1 event is active.
+     *
+     * @param f Decoded FAULT_FLAG1 structure
+     * @return true if at least one FAULT_FLAG1 bit is set, otherwise false
+     */
     bool anyFaultFlag1Active(const FaultFlag1 &f);
 
     // --- Masks ---
@@ -2296,19 +3205,116 @@ public:
     // [1] AC1_PRESENT_MASK   - Mask VAC1 present change event
     // [0] VBUS_PRESENT_MASK  - Mask VBUS present change event
 
+    /**
+     * @brief Read raw MASK0 register value.
+     *
+     * Mask bits use inverted logic:
+     * - 0 = unmasked (event can generate an INT pulse)
+     * - 1 = masked   (event does NOT generate an INT pulse)
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getMask0Raw(uint8_t &out);
+
+    /**
+     * @brief Write raw MASK0 register value.
+     *
+     * Mask bits use inverted logic:
+     * - 0 = unmasked (event can generate an INT pulse)
+     * - 1 = masked   (event does NOT generate an INT pulse)
+     *
+     * @param value Raw register value to write
+     * @return true on success, false on I2C error
+     */
     bool setMask0Raw(uint8_t value);
+
+    /**
+     * @brief Read and decode MASK0 into a structured representation.
+     *
+     * Each field in the Mask0 structure uses normal boolean naming:
+     * true  = masked, false = unmasked.
+     *
+     * @param m Output decoded mask structure
+     * @return true on success, false on I2C error
+     */
     bool getMask0(Mask0 &m);
+
+    /**
+     * @brief Encode and write MASK0 from a structured representation.
+     *
+     * Each field in the Mask0 structure uses:
+     * true  = masked (bit = 1), false = unmasked (bit = 0).
+     *
+     * @param m Mask configuration to write
+     * @return true on success, false on I2C error
+     */
     bool setMask0(const Mask0 &m);
 
     // MASK0 setters (1 = masked, 0 = unmasked)
+
+    /**
+     * @brief Mask or unmask the IINDPM/IOTG event (IINDPM_MASK, bit 7).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setIindpmMask(bool masked);
+
+    /**
+     * @brief Mask or unmask the VINDPM/VOTG event (VINDPM_MASK, bit 6).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVindpmMask(bool masked);
+
+    /**
+     * @brief Mask or unmask the watchdog expired event (WD_MASK, bit 5).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setWatchdogMask(bool masked);
+
+    /**
+     * @brief Mask or unmask the poor source event (POORSRC_MASK, bit 4).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setPoorSourceMask(bool masked);
+
+    /**
+     * @brief Mask or unmask the power-good toggle event (PG_MASK, bit 3).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setPowerGoodMask(bool masked);
+
+    /**
+     * @brief Mask or unmask the VAC2 present change event (AC2_PRESENT_MASK, bit 2).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVac2PresentMask(bool masked);
+
+    /**
+     * @brief Mask or unmask the VAC1 present change event (AC1_PRESENT_MASK, bit 1).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVac1PresentMask(bool masked);
+
+    /**
+     * @brief Mask or unmask the VBUS present change event (VBUS_PRESENT_MASK, bit 0).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVbusPresentMask(bool masked);
 
     // --- MASK1 (REG 0x29) ---
@@ -2323,16 +3329,91 @@ public:
     // [1] VBAT_PRESENT_MASK  - VBAT present status change mask
     // [0] BC1_2_DONE_MASK    - BC1.2 detection status change mask
 
+    /**
+     * @brief Read raw MASK1 register value.
+     *
+     * Mask bits use inverted logic:
+     * - 0 = unmasked (event can generate an INT pulse)
+     * - 1 = masked   (event does NOT generate an INT pulse)
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getMask1Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode MASK1 into a structured representation.
+     *
+     * Each field in the Mask1 structure uses:
+     * true  = masked, false = unmasked.
+     *
+     * @param m Output decoded mask structure
+     * @return true on success, false on I2C error
+     */
     bool getMask1(Mask1 &m);
+
+    /**
+     * @brief Encode and write MASK1 from a structured representation.
+     *
+     * Each field in the Mask1 structure uses:
+     * true  = masked (bit = 1), false = unmasked (bit = 0).
+     *
+     * @param m Mask configuration to write
+     * @return true on success, false on I2C error
+     */
     bool setMask1(const Mask1 &m);
 
     // Per-bit setters (1 = masked, 0 = unmasked)
+
+    /**
+     * @brief Mask or unmask charge status change events (CHG_MASK, bit 7).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setChgMask(bool masked);
+
+    /**
+     * @brief Mask or unmask ICO status change events (ICO_MASK, bit 6).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setIcoMask(bool masked);
+
+    /**
+     * @brief Mask or unmask VBUS status change events (VBUS_MASK, bit 4).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVbusMask(bool masked);
+
+    /**
+     * @brief Mask or unmask thermal regulation entry events (TREG_MASK, bit 2).
+     *
+     * Note: This typically indicates entering/exiting thermal regulation
+     * depending on device behavior and flag implementation.
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setTregMask(bool masked);
+
+    /**
+     * @brief Mask or unmask battery present status change events (VBAT_PRESENT_MASK, bit 1).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVbatPresentMask(bool masked);
+
+    /**
+     * @brief Mask or unmask BC1.2 detection status change events (BC1_2_DONE_MASK, bit 0).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setBc12DoneMask(bool masked);
 
     // --- MASK2 (REG 0x2A) ---
@@ -2347,15 +3428,94 @@ public:
     // [1] PRECHG_TMR_MASK    - Pre-charge timer expire mask
     // [0] TOPOFF_TMR_MASK    - Top-off timer expire mask
 
+    /**
+     * @brief Read raw MASK2 register value.
+     *
+     * Mask bits use inverted logic:
+     * - 0 = unmasked (event can generate an INT pulse)
+     * - 1 = masked   (event does NOT generate an INT pulse)
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getMask2Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode MASK2 into a structured representation.
+     *
+     * Each field in the Mask2 structure uses:
+     * true  = masked, false = unmasked.
+     *
+     * @param m Output decoded mask structure
+     * @return true on success, false on I2C error
+     */
     bool getMask2(Mask2 &m);
+
+    /**
+     * @brief Encode and write MASK2 from a structured representation.
+     *
+     * Each field in the Mask2 structure uses:
+     * true  = masked (bit = 1), false = unmasked (bit = 0).
+     *
+     * @param m Mask configuration to write
+     * @return true on success, false on I2C error
+     */
     bool setMask2(const Mask2 &m);
+
+    /**
+     * @brief Mask or unmask DPDM completion events (DPDM_DONE_MASK, bit 6).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setDpdmDoneMask(bool masked);
+
+    /**
+     * @brief Mask or unmask ADC one-shot completion events (ADC_DONE_MASK, bit 5).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setAdcDoneMask(bool masked);
+
+    /**
+     * @brief Mask or unmask VSYSMIN regulation enter/exit events (VSYS_MASK, bit 4).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVsysMinMask(bool masked);
+
+    /**
+     * @brief Mask or unmask fast charge timer expiration events (CHG_TMR_MASK, bit 3).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setFastChargeTimerMask(bool masked);
+
+    /**
+     * @brief Mask or unmask trickle charge timer expiration events (TRICHG_TMR_MASK, bit 2).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setTrickleTimerMask(bool masked);
+
+    /**
+     * @brief Mask or unmask precharge timer expiration events (PRECHG_TMR_MASK, bit 1).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setPrechargeTimerMask(bool masked);
+
+    /**
+     * @brief Mask or unmask top-off timer expiration events (TOPOFF_TMR_MASK, bit 0).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setTopoffTimerMask(bool masked);
 
     // --- MASK3 (REG 0x2B) ---
@@ -2368,13 +3528,78 @@ public:
     // [1] TS_WARM_MASK      - TS crossed warm threshold (T3) mask
     // [0] TS_HOT_MASK       - TS crossed hot threshold (T5) mask
 
+    /**
+     * @brief Read raw MASK3 register value.
+     *
+     * Mask bits use inverted logic:
+     * - 0 = unmasked (event can generate an INT pulse)
+     * - 1 = masked   (event does NOT generate an INT pulse)
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getMask3Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode MASK3 into a structured representation.
+     *
+     * Each field in the Mask3 structure uses:
+     * true  = masked, false = unmasked.
+     *
+     * @param m Output decoded mask structure
+     * @return true on success, false on I2C error
+     */
     bool getMask3(Mask3 &m);
+
+    /**
+     * @brief Encode and write MASK3 from a structured representation.
+     *
+     * Each field in the Mask3 structure uses:
+     * true  = masked (bit = 1), false = unmasked (bit = 0).
+     *
+     * @param m Mask configuration to write
+     * @return true on success, false on I2C error
+     */
     bool setMask3(const Mask3 &m);
+
+    /**
+     * @brief Mask or unmask VBAT too low for OTG events (VBATOTG_LOW_MASK, bit 4).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVbatOtgLowMask(bool masked);
+
+    /**
+     * @brief Mask or unmask TS cold threshold crossing events (TS_COLD_MASK, bit 3).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setTsColdMask(bool masked);
+
+    /**
+     * @brief Mask or unmask TS cool threshold crossing events (TS_COOL_MASK, bit 2).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setTsCoolMask(bool masked);
+
+    /**
+     * @brief Mask or unmask TS warm threshold crossing events (TS_WARM_MASK, bit 1).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setTsWarmMask(bool masked);
+
+    /**
+     * @brief Mask or unmask TS hot threshold crossing events (TS_HOT_MASK, bit 0).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setTsHotMask(bool masked);
 
     // --- FAULT_MASK0 (REG 0x2C) ---
@@ -2389,16 +3614,102 @@ public:
     // [1] VAC2_OVP_MASK   - VAC2 OVP entry mask
     // [0] VAC1_OVP_MASK   - VAC1 OVP entry mask
 
+    /**
+     * @brief Read raw FAULT_MASK0 register value.
+     *
+     * Fault mask bits use inverted logic:
+     * - 0 = unmasked (fault event can generate an INT pulse)
+     * - 1 = masked   (fault event does NOT generate an INT pulse)
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getFaultMask0Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode FAULT_MASK0 into a structured representation.
+     *
+     * Each field in the FaultMask0 structure uses:
+     * true  = masked, false = unmasked.
+     *
+     * @param m Output decoded fault-mask structure
+     * @return true on success, false on I2C error
+     */
     bool getFaultMask0(FaultMask0 &m);
+
+    /**
+     * @brief Encode and write FAULT_MASK0 from a structured representation.
+     *
+     * Each field in the FaultMask0 structure uses:
+     * true  = masked (bit = 1), false = unmasked (bit = 0).
+     *
+     * @param m Fault mask configuration to write
+     * @return true on success, false on I2C error
+     */
     bool setFaultMask0(const FaultMask0 &m);
+
+    /**
+     * @brief Mask or unmask IBAT regulation enter/exit events (IBAT_REG_MASK, bit 7).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setIbatRegFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask VBUS OVP entry events (VBUS_OVP_MASK, bit 6).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVbusOvpFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask VBAT OVP entry events (VBAT_OVP_MASK, bit 5).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVbatOvpFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask IBUS over-current protection events (IBUS_OCP_MASK, bit 4).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setIbusOcpFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask IBAT over-current protection events (IBAT_OCP_MASK, bit 3).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setIbatOcpFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask converter over-current protection events (CONV_OCP_MASK, bit 2).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setConvOcpFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask VAC2 over-voltage protection entry events (VAC2_OVP_MASK, bit 1).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVac2OvpFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask VAC1 over-voltage protection entry events (VAC1_OVP_MASK, bit 0).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVac1OvpFaultMask(bool masked);
 
     // --- FAULT_MASK1 (REG 0x2D) ---
@@ -2412,13 +3723,78 @@ public:
     // [2] TSHUT_MASK       - Thermal shutdown fault mask
     // [1:0] reserved
 
+    /**
+     * @brief Read raw FAULT_MASK1 register value.
+     *
+     * Fault mask bits use inverted logic:
+     * - 0 = unmasked (fault event can generate an INT pulse)
+     * - 1 = masked   (fault event does NOT generate an INT pulse)
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getFaultMask1Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode FAULT_MASK1 into a structured representation.
+     *
+     * Each field in the FaultMask1 structure uses:
+     * true  = masked, false = unmasked.
+     *
+     * @param m Output decoded fault-mask structure
+     * @return true on success, false on I2C error
+     */
     bool getFaultMask1(FaultMask1 &m);
+
+    /**
+     * @brief Encode and write FAULT_MASK1 from a structured representation.
+     *
+     * Each field in the FaultMask1 structure uses:
+     * true  = masked (bit = 1), false = unmasked (bit = 0).
+     *
+     * @param m Fault mask configuration to write
+     * @return true on success, false on I2C error
+     */
     bool setFaultMask1(const FaultMask1 &m);
+
+    /**
+     * @brief Mask or unmask VSYS short-circuit fault events (VSYS_SHORT_MASK, bit 7).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVsysShortFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask VSYS over-voltage fault events (VSYS_OVP_MASK, bit 6).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setVsysOvpFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask OTG VBUS over-voltage fault events (OTG_OVP_MASK, bit 5).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setOtgOvpFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask OTG VBUS under-voltage fault events (OTG_UVP_MASK, bit 4).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setOtgUvpFaultMask(bool masked);
+
+    /**
+     * @brief Mask or unmask thermal shutdown fault events (TSHUT_MASK, bit 2).
+     *
+     * @param masked true to mask (disable INT pulse), false to unmask
+     * @return true on success, false on I2C error
+     */
     bool setTshutFaultMask(bool masked);
 
     // --- ADC configuration ---
@@ -2431,13 +3807,81 @@ public:
     // [2]   ADC_AVG_INIT    - 0=use existing value, 1=start with new conversion
     // [1:0] reserved
 
+    /**
+     * @brief Read raw ADC_CTRL register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getAdcCtrlRaw(uint8_t &out);
+
+    /**
+     * @brief Read and decode ADC_CTRL into a structured representation.
+     *
+     * Populates the provided AdcCtrl structure with decoded ADC configuration.
+     *
+     * @param a Output decoded ADC control structure
+     * @return true on success, false on I2C error
+     */
     bool getAdcCtrl(AdcCtrl &a);
+
+    /**
+     * @brief Encode and write ADC_CTRL from a structured representation.
+     *
+     * Writes all ADC control fields in one operation.
+     *
+     * @param a ADC control configuration to write
+     * @return true on success, false on I2C error
+     */
     bool setAdcCtrl(const AdcCtrl &a);
+
+    /**
+     * @brief Enable or disable the ADC (ADC_EN, bit 7).
+     *
+     * @param enable true to enable the ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setAdcEnabled(bool enable);
+
+    /**
+     * @brief Set ADC conversion mode (ADC_RATE, bit 6).
+     *
+     * Selects continuous conversions or one-shot conversions.
+     *
+     * @param rate Desired ADC rate (continuous or one-shot)
+     * @return true on success, false on I2C error
+     */
     bool setAdcRate(AdcRate rate);
+
+    /**
+     * @brief Set ADC sample speed / effective resolution (ADC_SAMPLE[5:4]).
+     *
+     * Lower resolution settings are faster but less accurate.
+     *
+     * @param sample Desired ADC sample setting
+     * @return true on success, false on I2C error
+     */
     bool setAdcSample(AdcSample sample);
+
+    /**
+     * @brief Enable or disable running average filtering (ADC_AVG, bit 3).
+     *
+     * When enabled, ADC outputs are filtered using a running average.
+     *
+     * @param enable true to enable running average, false for single conversion output
+     * @return true on success, false on I2C error
+     */
     bool setAdcRunningAverage(bool enable);
+
+    /**
+     * @brief Configure running average initialization behavior (ADC_AVG_INIT, bit 2).
+     *
+     * - false: use existing average accumulator value
+     * - true:  start the average using a new conversion
+     *
+     * @param enable true to start with a new conversion
+     * @return true on success, false on I2C error
+     */
     bool setAdcAvgInitNewConversion(bool enable);
 
     // --- ADC_DIS0 (REG 0x2F) ---
@@ -2452,15 +3896,97 @@ public:
     // [1] TDIE_ADC_DIS  - TDIE ADC disable
     // [0] reserved
 
+    /**
+     * @brief Read raw ADC_DIS0 register value.
+     *
+     * Bits use inverted logic:
+     * - 0 = channel enabled
+     * - 1 = channel disabled
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getAdcDis0Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode ADC_DIS0 into a structured representation.
+     *
+     * Each field in the AdcDis0 structure uses normal boolean naming:
+     * true  = channel disabled, false = channel enabled.
+     *
+     * @param a Output decoded ADC channel-disable structure
+     * @return true on success, false on I2C error
+     */
     bool getAdcDis0(AdcDis0 &a);
+
+    /**
+     * @brief Encode and write ADC_DIS0 from a structured representation.
+     *
+     * Each field in the AdcDis0 structure uses:
+     * true  = disable channel (bit = 1)
+     * false = enable channel  (bit = 0)
+     *
+     * @param a ADC channel-disable configuration to write
+     * @return true on success, false on I2C error
+     */
     bool setAdcDis0(const AdcDis0 &a);
+
+    /**
+     * @brief Enable or disable the IBUS ADC channel.
+     *
+     * @param enable true to enable IBUS ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setIbusAdcEnabled(bool enable = true);
+
+    /**
+     * @brief Enable or disable the IBAT ADC channel.
+     *
+     * @param enable true to enable IBAT ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setIbatAdcEnabled(bool enable = true);
+
+    /**
+     * @brief Enable or disable the VBUS ADC channel.
+     *
+     * @note Register bit is VBUS_ADC_DIS (1 = disabled, 0 = enabled).
+     *
+     * @param enable true to enable VBUS ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setVbusAdcEnabled(bool enable = true); // 0=disabled, 1=enabled
+
+    /**
+     * @brief Enable or disable the VBAT ADC channel.
+     *
+     * @param enable true to enable VBAT ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setVbatAdcEnabled(bool enable = true);
+
+    /**
+     * @brief Enable or disable the VSYS ADC channel.
+     *
+     * @param enable true to enable VSYS ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setVsysAdcEnabled(bool enable = true);
+
+    /**
+     * @brief Enable or disable the TS (thermistor) ADC channel.
+     *
+     * @param enable true to enable TS ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setTsAdcEnabled(bool enable = true);
+
+    /**
+     * @brief Enable or disable the TDIE (die temperature) ADC channel.
+     *
+     * @param enable true to enable TDIE ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setTdieAdcEnabled(bool enable = true);
 
     // --- ADC_DIS1 (REG 0x30) ---
@@ -2472,12 +3998,71 @@ public:
     // [4] VAC1_ADC_DIS  - VAC1 ADC disable
     // [3:0] reserved
 
+    /**
+     * @brief Read raw ADC_DIS1 register value.
+     *
+     * Bits use inverted logic:
+     * - 0 = channel enabled
+     * - 1 = channel disabled
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getAdcDis1Raw(uint8_t &out);
+
+    /**
+     * @brief Read and decode ADC_DIS1 into a structured representation.
+     *
+     * Each field in the AdcDis1 structure uses normal boolean naming:
+     * true  = channel disabled, false = channel enabled.
+     *
+     * @param a Output decoded ADC channel-disable structure
+     * @return true on success, false on I2C error
+     */
     bool getAdcDis1(AdcDis1 &a);
+
+    /**
+     * @brief Encode and write ADC_DIS1 from a structured representation.
+     *
+     * Each field in the AdcDis1 structure uses:
+     * true  = disable channel (bit = 1)
+     * false = enable channel  (bit = 0)
+     *
+     * @param a ADC channel-disable configuration to write
+     * @return true on success, false on I2C error
+     */
     bool setAdcDis1(const AdcDis1 &a);
+
+    /**
+     * @brief Enable or disable the D+ ADC channel.
+     *
+     * @param enable true to enable D+ ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setDpAdcEnabled(bool enable = true);
+
+    /**
+     * @brief Enable or disable the D- ADC channel.
+     *
+     * @param enable true to enable D- ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setDmAdcEnabled(bool enable = true);
+
+    /**
+     * @brief Enable or disable the VAC2 ADC channel.
+     *
+     * @param enable true to enable VAC2 ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setVac2AdcEnabled(bool enable = true);
+
+    /**
+     * @brief Enable or disable the VAC1 ADC channel.
+     *
+     * @param enable true to enable VAC1 ADC, false to disable
+     * @return true on success, false on I2C error
+     */
     bool setVac1AdcEnabled(bool enable = true);
 
     // --- DPDM ---
@@ -2487,176 +4072,728 @@ public:
     // [4:2] DMINUS_DAC_2:0  - D- output driver level
     // [1:0] reserved
 
+    /**
+     * @brief Read raw DPDM_DRIVER register value.
+     *
+     * @param out Raw register value
+     * @return true on success, false on I2C error
+     */
     bool getDpdmDriverRaw(uint8_t &out);
+
+    /**
+     * @brief Read and decode DPDM_DRIVER into a structured representation.
+     *
+     * Provides access to the configured D+ and D- DAC driver levels.
+     *
+     * @param d Output decoded DPDM driver structure
+     * @return true on success, false on I2C error
+     */
     bool getDpdmDriver(DpdmDriver &d);
+
+    /**
+     * @brief Encode and write DPDM_DRIVER from a structured representation.
+     *
+     * @param d DPDM driver configuration to write
+     * @return true on success, false on I2C error
+     */
     bool setDpdmDriver(const DpdmDriver &d);
+
+    /**
+     * @brief Set D+ output driver DAC level (DPLUS_DAC[7:5]).
+     *
+     * Used for manual DPDM / adapter detection signaling.
+     *
+     * @param dp Desired D+ DAC setting
+     * @return true on success, false on I2C error
+     */
     bool setDplusDac(DpDac dp);
+
+    /**
+     * @brief Set D- output driver DAC level (DMINUS_DAC[4:2]).
+     *
+     * Used for manual DPDM / adapter detection signaling.
+     *
+     * @param dm Desired D- DAC setting
+     * @return true on success, false on I2C error
+     */
     bool setDminusDac(DmDac dm);
 
     // --- Part information ---
 
+    /**
+     * @brief Read the device part information register(s).
+     *
+     * Returns the raw part info value as provided by the IC (typically includes
+     * part number and/or revision fields depending on the datasheet definition).
+     *
+     * @param out Raw part information value
+     * @return true on success, false on I2C error
+     */
     bool getPartInfo(uint8_t &out);
 
     // --- Measurements ---
 
+    /**
+     * @brief Read IBUS current in milliamperes.
+     *
+     * Uses the IBUS ADC channel. Typical scaling is 1 LSB = 1 mA.
+     * The ADC must be enabled and the IBUS channel must not be disabled.
+     *
+     * @param ma Output current in mA
+     * @return true on success, false on I2C error
+     */
     bool readIbus_mA(uint16_t &ma); // IBUS ADC (1 LSB = 1 mA)
-    bool readIbat_mA(uint16_t &ma); // IBAT ADC (1 LSB = 1 mA)
-    bool readVbus_mV(uint16_t &mv); // VBUS ADC (1 LSB = 1 mV)
-    bool readVac1_mV(uint16_t &mv); // VAC1 ADC (1 LSB = 1 mV)
-    bool readVac2_mV(uint16_t &mv); // VAC2 ADC (1 LSB = 1 mV)
-    bool readVbat_mV(uint16_t &mv); // VBAT ADC (1 LSB = 1 mV)
-    bool readVsys_mV(uint16_t &mv); // VSYS ADC (1 LSB = 1 mV)
-    uint16_t readTsRaw();           // TS ADC (raw value, scaling TBD)
-    uint16_t readTdieRaw();         // TDIE ADC (raw value, scaling TBD)
-    uint16_t readDpRaw();           // D+ ADC (raw value)
-    uint16_t readDmRaw();           // D- ADC (raw value)
 
+    /**
+     * @brief Read IBAT current in milliamperes.
+     *
+     * Uses the IBAT ADC channel. Typical scaling is 1 LSB = 1 mA.
+     * The ADC must be enabled and the IBAT channel must not be disabled.
+     *
+     * @param ma Output current in mA
+     * @return true on success, false on I2C error
+     */
+    bool readIbat_mA(uint16_t &ma); // IBAT ADC (1 LSB = 1 mA)
+
+    /**
+     * @brief Read VBUS voltage in millivolts.
+     *
+     * Uses the VBUS ADC channel. Typical scaling is 1 LSB = 1 mV.
+     * The ADC must be enabled and the VBUS channel must not be disabled.
+     *
+     * @param mv Output voltage in mV
+     * @return true on success, false on I2C error
+     */
+    bool readVbus_mV(uint16_t &mv); // VBUS ADC (1 LSB = 1 mV)
+
+    /**
+     * @brief Read VAC1 voltage in millivolts.
+     *
+     * Uses the VAC1 ADC channel. Typical scaling is 1 LSB = 1 mV.
+     * The ADC must be enabled and the VAC1 channel must not be disabled.
+     *
+     * @param mv Output voltage in mV
+     * @return true on success, false on I2C error
+     */
+    bool readVac1_mV(uint16_t &mv); // VAC1 ADC (1 LSB = 1 mV)
+
+    /**
+     * @brief Read VAC2 voltage in millivolts.
+     *
+     * Uses the VAC2 ADC channel. Typical scaling is 1 LSB = 1 mV.
+     * The ADC must be enabled and the VAC2 channel must not be disabled.
+     *
+     * @param mv Output voltage in mV
+     * @return true on success, false on I2C error
+     */
+    bool readVac2_mV(uint16_t &mv); // VAC2 ADC (1 LSB = 1 mV)
+
+    /**
+     * @brief Read VBAT voltage in millivolts.
+     *
+     * Uses the VBAT ADC channel. Typical scaling is 1 LSB = 1 mV.
+     * The ADC must be enabled and the VBAT channel must not be disabled.
+     *
+     * @param mv Output voltage in mV
+     * @return true on success, false on I2C error
+     */
+    bool readVbat_mV(uint16_t &mv); // VBAT ADC (1 LSB = 1 mV)
+
+    /**
+     * @brief Read VSYS voltage in millivolts.
+     *
+     * Uses the VSYS ADC channel. Typical scaling is 1 LSB = 1 mV.
+     * The ADC must be enabled and the VSYS channel must not be disabled.
+     *
+     * @param mv Output voltage in mV
+     * @return true on success, false on I2C error
+     */
+    bool readVsys_mV(uint16_t &mv); // VSYS ADC (1 LSB = 1 mV)
+
+    /**
+     * @brief Read raw TS (thermistor) ADC value.
+     *
+     * Returns the raw ADC code. Converting this value to temperature
+     * depends on the NTC network and scaling described in the datasheet.
+     *
+     * @return Raw TS ADC code
+     */
+    uint16_t readTsRaw();           // TS ADC (raw value, scaling TBD)
+
+    /**
+     * @brief Read raw TDIE (die temperature) ADC value.
+     *
+     * Returns the raw ADC code. Converting this value to degrees Celsius
+     * depends on the datasheet scaling.
+     *
+     * @return Raw TDIE ADC code
+     */
+    uint16_t readTdieRaw();         // TDIE ADC (raw value, scaling TBD)
+
+    /**
+     * @brief Read raw D+ ADC value.
+     *
+     * Useful for diagnostics / DPDM-related measurements.
+     *
+     * @return Raw D+ ADC code
+     */
+    uint16_t readDpRaw();           // D+ ADC (raw value)
+
+    /**
+     * @brief Read raw D- ADC value.
+     *
+     * Useful for diagnostics / DPDM-related measurements.
+     *
+     * @return Raw D- ADC code
+     */
+    uint16_t readDmRaw();           // D- ADC (raw value)
+    
     // --- Float API ---
 
 #if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API
+
+    /**
+     * @brief Get minimum system voltage in volts.
+     *
+     * Floating-point convenience wrapper around getMinSystemVoltage_mV().
+     *
+     * @param v Output voltage in V
+     * @return true on success, false on I2C error
+     */
     bool getMinSystemVoltage_V(float &v);
+
+    /**
+     * @brief Set minimum system voltage in volts.
+     *
+     * Floating-point convenience wrapper around setMinSystemVoltage_mV().
+     *
+     * @param v Voltage in V
+     * @return true on success, false on I2C error
+     */
     bool setMinSystemVoltage_V(float v);
+
+    /**
+     * @brief Get charge voltage limit (VREG) in volts.
+     *
+     * Floating-point convenience wrapper around getChargeVoltageLimit_mV().
+     *
+     * @param v Output voltage in V
+     * @return true on success, false on I2C error
+     */
     bool getChargeVoltageLimit_V(float &v);
+
+    /**
+     * @brief Set charge voltage limit (VREG) in volts.
+     *
+     * Floating-point convenience wrapper around setChargeVoltageLimit_mV().
+     *
+     * @param v Voltage in V
+     * @return true on success, false on I2C error
+     */
     bool setChargeVoltageLimit_V(float v);
+
+    /**
+     * @brief Get charge current limit (ICHG) in amperes.
+     *
+     * Floating-point convenience wrapper around getChargeCurrentLimit_mA().
+     *
+     * @param a Output current in A
+     * @return true on success, false on I2C error
+     */
     bool getChargeCurrentLimit_A(float &a);
+
+    /**
+     * @brief Set charge current limit (ICHG) in amperes.
+     *
+     * Floating-point convenience wrapper around setChargeCurrentLimit_mA().
+     *
+     * @param a Current in A
+     * @return true on success, false on I2C error
+     */
     bool setChargeCurrentLimit_A(float a);
+
+    /**
+     * @brief Get input voltage limit (VINDPM) in volts.
+     *
+     * Floating-point convenience wrapper around getInputVoltageLimit_mV().
+     *
+     * @param v Output voltage in V
+     * @return true on success, false on I2C error
+     */
     bool getInputVoltageLimit_V(float &v);
+
+    /**
+     * @brief Set input voltage limit (VINDPM) in volts.
+     *
+     * Floating-point convenience wrapper around setInputVoltageLimit_mV().
+     *
+     * @param v Voltage in V
+     * @return true on success, false on I2C error
+     */
     bool setInputVoltageLimit_V(float v);
+
+    /**
+     * @brief Get input current limit (IINDPM) in amperes.
+     *
+     * Floating-point convenience wrapper around getInputCurrentLimit_mA().
+     *
+     * @param a Output current in A
+     * @return true on success, false on I2C error
+     */
     bool getInputCurrentLimit_A(float &a);
+
+    /**
+     * @brief Set input current limit (IINDPM) in amperes.
+     *
+     * Floating-point convenience wrapper around setInputCurrentLimit_mA().
+     *
+     * @param a Current in A
+     * @return true on success, false on I2C error
+     */
     bool setInputCurrentLimit_A(float a);
+
+    /**
+     * @brief Get precharge current limit in amperes.
+     *
+     * Floating-point convenience wrapper around getPrechargeCurrentLimit_mA().
+     *
+     * @param a Output current in A
+     * @return true on success, false on I2C error
+     */
     bool getPrechargeCurrentLimit_A(float &a);
+
+    /**
+     * @brief Get termination current in amperes.
+     *
+     * Floating-point convenience wrapper around getTerminationCurrent_mA().
+     *
+     * @param a Output current in A
+     * @return true on success, false on I2C error
+     */
     bool getTerminationCurrent_A(float &a);
+
+    /**
+     * @brief Get OTG output voltage in volts.
+     *
+     * Floating-point convenience wrapper around getOtgVoltage_mV().
+     *
+     * @param v Output voltage in V
+     * @return true on success, false on I2C error
+     */
     bool getOtgVoltage_V(float &v);
+
+    /**
+     * @brief Set OTG output voltage in volts.
+     *
+     * Floating-point convenience wrapper around setOtgVoltage_mV().
+     *
+     * @param v Voltage in V
+     * @return true on success, false on I2C error
+     */
     bool setOtgVoltage_V(float v);
+
+    /**
+     * @brief Get OTG current limit in amperes.
+     *
+     * Floating-point convenience wrapper around getOtgCurrentLimit_mA().
+     *
+     * @param a Output current in A
+     * @return true on success, false on I2C error
+     */
     bool getOtgCurrentLimit_A(float &a);
+
+    /**
+     * @brief Get VOC percentage as a floating-point factor.
+     *
+     * Converts VOC_PCT setting into a factor in the range ~0.56..1.00,
+     * representing VINDPM = factor * VOC.
+     *
+     * @param factor Output factor (unitless)
+     * @return true on success, false on I2C error
+     */
     bool getVocPctFactor(float &factor);
+
+    /**
+     * @brief Get ICO/ILIM-derived input current limit in amperes.
+     *
+     * Floating-point convenience wrapper around getIcoInputCurrentLimit_mA().
+     *
+     * @param a Output current in A
+     * @return true on success, false on I2C error
+     */
     bool getIcoInputCurrentLimit_A(float &a);
+
+    /**
+     * @brief Read IBUS current in amperes.
+     *
+     * Floating-point convenience wrapper around readIbus_mA().
+     *
+     * @param a Output current in A
+     * @return true on success, false on I2C error
+     */
     bool readIbus_A(float &a);
+
+    /**
+     * @brief Read IBAT current in amperes.
+     *
+     * Floating-point convenience wrapper around readIbat_mA().
+     *
+     * @param a Output current in A
+     * @return true on success, false on I2C error
+     */
     bool readIbat_A(float &a);
+
+    /**
+     * @brief Read VBUS voltage in volts.
+     *
+     * Floating-point convenience wrapper around readVbus_mV().
+     *
+     * @param v Output voltage in V
+     * @return true on success, false on I2C error
+     */
     bool readVbus_V(float &v);
+
+    /**
+     * @brief Read VAC1 voltage in volts.
+     *
+     * Floating-point convenience wrapper around readVac1_mV().
+     *
+     * @param v Output voltage in V
+     * @return true on success, false on I2C error
+     */
     bool readVac1_V(float &v);
+
+    /**
+     * @brief Read VAC2 voltage in volts.
+     *
+     * Floating-point convenience wrapper around readVac2_mV().
+     *
+     * @param v Output voltage in V
+     * @return true on success, false on I2C error
+     */
     bool readVac2_V(float &v);
+
+    /**
+     * @brief Read VBAT voltage in volts.
+     *
+     * Floating-point convenience wrapper around readVbat_mV().
+     *
+     * @param v Output voltage in V
+     * @return true on success, false on I2C error
+     */
     bool readVbat_V(float &v);
+
+    /**
+     * @brief Read VSYS voltage in volts.
+     *
+     * Floating-point convenience wrapper around readVsys_mV().
+     *
+     * @param v Output voltage in V
+     * @return true on success, false on I2C error
+     */
     bool readVsys_V(float &v);
+
 #endif
 
     // --- String API ---
 
 #if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS
+
+    /**
+     * @brief Convert an Error code to a human-readable string.
+     *
+     * Useful for logging and debugging.
+     *
+     * @param e Error code
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *errorToString(Error e);
+
+    /**
+     * @brief Convert precharge VBAT threshold setting to a human-readable string.
+     *
+     * @param t Precharge VBAT threshold enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *prechargeThresholdToString(BQ25672::PrechargeVbatThreshold t);
+
+    /**
+     * @brief Convert battery cell count setting to a human-readable string.
+     *
+     * @param c Cell count enum (1S..4S)
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *cellToString(BQ25672::CellCount c);
+
+    /**
+     * @brief Convert recharge deglitch time setting to a human-readable string.
+     *
+     * @param t Recharge deglitch enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *rechgDeglitchToString(BQ25672::RechargeDeglitch t);
+
+    /**
+     * @brief Convert top-off timer setting to a human-readable string.
+     *
+     * @param t Top-off timer enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *topOffToString(BQ25672::TopOffTimer t);
+
+    /**
+     * @brief Convert fast charge timer setting to a human-readable string.
+     *
+     * @param t Fast charge timer enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *fastChgToString(BQ25672::FastChargeTimer t);
+
+    /**
+     * @brief Convert VAC over-voltage protection threshold to a human-readable string.
+     *
+     * @param t VAC OVP threshold enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *vacOvpToString(BQ25672::VacOvpThreshold t);
+
+    /**
+     * @brief Convert watchdog timer setting to a human-readable string.
+     *
+     * @param t Watchdog timer enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *watchdogToString(BQ25672::WatchdogTimer t);
+
+    /**
+     * @brief Convert IBAT regulation setting (OTG mode) to a human-readable string.
+     *
+     * @param r IBAT regulation enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *ibatRegToString(BQ25672::IbatRegOtg r);
+
+    /**
+     * @brief Convert charge status to a human-readable string.
+     *
+     * @param s Charge status enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *chargeStatusToString(BQ25672::ChargeStatus s);
+
+    /**
+     * @brief Convert VBUS status to a human-readable string.
+     *
+     * @param s VBUS status enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *vbusStatusToString(BQ25672::VbusStatus s);
+
+    /**
+     * @brief Convert ICO status to a human-readable string.
+     *
+     * @param s ICO status enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *icoStatusToString(BQ25672::IcoStatus s);
+
+    /**
+     * @brief Convert TS temperature range to a human-readable string.
+     *
+     * @param r TS range enum
+     * @return Pointer to a constant null-terminated string
+     */
     static const char *tsRangeToString(BQ25672::TsRange r);
+
 #endif
 
 private:
+    /** @brief I2C bus instance used to communicate with the BQ25672. */
     TwoWire *m_wire;
+
+    /** @brief 7-bit I2C slave address of the BQ25672 (default typically 0x6B). */
     uint8_t m_addr;
 
+    /**
+     * @brief BQ25672 register map.
+     *
+     * Strongly-typed register identifiers used by low-level read/write helpers.
+     * Values correspond to the device's I2C register addresses.
+     */
     enum class REG : uint8_t
     {
-        MIN_SYS_V = 0x00,   // 0x00 Minimal System Voltage
-        CHG_VLIM = 0x01,    // 0x01 Charge Voltage Limit
+        // --- Configuration / limits ---
+        MIN_SYS_V = 0x00,   // 0x00 Minimal system voltage (VSYSMIN)
+        CHG_VLIM = 0x01,    // 0x01 Charge voltage limit (VREG)
                             // 0x02 reserved
-        CHG_ILIM = 0x03,    // 0x03 Charge Current Limit
+        CHG_ILIM = 0x03,    // 0x03 Charge current limit (ICHG)
                             // 0x04 reserved
-        IN_VLIM = 0x05,     // 0x05 Input Voltage Limit
-        IN_ILIM = 0x06,     // 0x06 Input Current Limit
+        IN_VLIM = 0x05,     // 0x05 Input voltage limit (VINDPM)
+        IN_ILIM = 0x06,     // 0x06 Input current limit (IINDPM)
                             // 0x07 reserved
-        PRECHG_CTRL = 0x08, // 0x08 Precharge Control
-        TERM_CTRL = 0x09,   // 0x09 Termination Control
-        RECHG_CTRL = 0x0A,  // 0x0A Re-charge Control
-        VOTG = 0x0B,        // 0x0B VOTG Regulation
+        PRECHG_CTRL = 0x08, // 0x08 Precharge control (VBAT threshold + IPRECHG)
+        TERM_CTRL = 0x09,   // 0x09 Termination control (ITERM + REG_RST + STOP_WD_CHG)
+        RECHG_CTRL = 0x0A,  // 0x0A Recharge control (cell count + deglitch + VRECHG)
+        VOTG = 0x0B,        // 0x0B OTG voltage regulation (VOTG)
                             // 0x0C reserved
-        IOTG = 0x0D,        // 0x0D IOTG Regulation
-        TIMER_CTRL = 0x0E,  // 0x0E Timer Control
+        IOTG = 0x0D,        // 0x0D OTG current limit / precharge safety timer
+        TIMER_CTRL = 0x0E,  // 0x0E Safety timers and top-off timer control
 
-        CHG_CTRL0 = 0x0F, // 0x0F Charger Control 0
-        CHG_CTRL1 = 0x10, // 0x10 Charger Control 1
-        CHG_CTRL2 = 0x11, // 0x11 Charger Control 2
-        CHG_CTRL3 = 0x12, // 0x12 Charger Control 3
-        CHG_CTRL4 = 0x13, // 0x13 Charger Control 4
-        CHG_CTRL5 = 0x14, // 0x14 Charger Control 5
+        // --- Charger control ---
+        CHG_CTRL0 = 0x0F, // 0x0F Charger control 0 (enable, ICO, HIZ, termination, etc.)
+        CHG_CTRL1 = 0x10, // 0x10 Charger control 1 (VAC OVP, watchdog)
+        CHG_CTRL2 = 0x11, // 0x11 Charger control 2 (DPDM/HVDCP/SFET control)
+        CHG_CTRL3 = 0x12, // 0x12 Charger control 3 (OTG, PFM, OOA, wake delay, etc.)
+        CHG_CTRL4 = 0x13, // 0x13 Charger control 4 (ACDRV, PWM freq, protections, VINDPM detect)
+        CHG_CTRL5 = 0x14, // 0x14 Charger control 5 (SFET present, IBAT reg/OC, IINDPM/ILIM)
 
-        MPPT_CTRL = 0x15, // 0x15 MPPT Control
-        TEMP_CTRL = 0x16, // 0x16 Temperature Control
-        NTC_CTRL0 = 0x17, // 0x17 NTC Control 0
-        NTC_CTRL1 = 0x18, // 0x18 NTC Control 1
-        ICO_ILIM = 0x19,  // 0x19 ICO Current Limit
+        // --- MPPT / temperature / NTC ---
+        MPPT_CTRL = 0x15, // 0x15 MPPT VOC measurement control
+        TEMP_CTRL = 0x16, // 0x16 Thermal thresholds and input pull-down enables
+        NTC_CTRL0 = 0x17, // 0x17 JEITA charge voltage/current settings
+        NTC_CTRL1 = 0x18, // 0x18 JEITA thresholds + OTG hot/cold thresholds + TS ignore
+        ICO_ILIM = 0x19,  // 0x19 ICO-derived / ILIM-derived input current limit (read-only)
                           // 0x1A reserved
 
-        STAT0 = 0x1B, // 0x1B Charger Status 0
-        STAT1 = 0x1C, // 0x1C Charger Status 1
-        STAT2 = 0x1D, // 0x1D Charger Status 2
-        STAT3 = 0x1E, // 0x1E Charger Status 3
-        STAT4 = 0x1F, // 0x1F Charger Status 4
+        // --- Status ---
+        STAT0 = 0x1B, // 0x1B Status 0 (DPM, watchdog, power-good, input presence)
+        STAT1 = 0x1C, // 0x1C Status 1 (charge status, VBUS status, BC1.2 done)
+        STAT2 = 0x1D, // 0x1D Status 2 (ICO state, thermal regulation, DPDM, battery present)
+        STAT3 = 0x1E, // 0x1E Status 3 (ACRB placed, ADC done, VSYSMIN regulation, timers)
+        STAT4 = 0x1F, // 0x1F Status 4 (OTG low battery, TS range indicators)
 
-        FAULT0 = 0x20, // 0x20 FAULT Status 0
-        FAULT1 = 0x21, // 0x21 FAULT Status 1
+        // --- Fault status ---
+        FAULT0 = 0x20, // 0x20 Fault status 0 (OCP/OVP/regulation faults)
+        FAULT1 = 0x21, // 0x21 Fault status 1 (VSYS faults, OTG faults, thermal shutdown)
 
-        FLAG0 = 0x22, // 0x22 Charger Flag 0
-        FLAG1 = 0x23, // 0x23 Charger Flag 1
-        FLAG2 = 0x24, // 0x24 Charger Flag 2
-        FLAG3 = 0x25, // 0x25 Charger Flag 3
+        // --- Event / edge flags (latched) ---
+        FLAG0 = 0x22, // 0x22 Flag 0 (input presence/PG/WD/DPM/poor source events)
+        FLAG1 = 0x23, // 0x23 Flag 1 (charge/ICO/VBUS/TREG/VBAT/BC1.2 events)
+        FLAG2 = 0x24, // 0x24 Flag 2 (DPDM/ADC done, VSYSMIN transitions, timer events)
+        FLAG3 = 0x25, // 0x25 Flag 3 (TS threshold crossing + OTG low battery event)
 
-        FAULT_FLAG0 = 0x26, // 0x26 FAULT Flag 0
-        FAULT_FLAG1 = 0x27, // 0x27 FAULT Flag 1
+        // --- Fault flags (latched) ---
+        FAULT_FLAG0 = 0x26, // 0x26 Fault flag 0 (fault entry / regulation events)
+        FAULT_FLAG1 = 0x27, // 0x27 Fault flag 1 (switching stop events + thermal shutdown event)
 
-        MASK0 = 0x28, // 0x28 Charger Mask 0
-        MASK1 = 0x29, // 0x29 Charger Mask 1
-        MASK2 = 0x2A, // 0x2A Charger Mask 2
-        MASK3 = 0x2B, // 0x2B Charger Mask 3
+        // --- Interrupt masks ---
+        MASK0 = 0x28, // 0x28 Mask 0 (maps FLAG0 events to INT)
+        MASK1 = 0x29, // 0x29 Mask 1 (maps FLAG1 events to INT)
+        MASK2 = 0x2A, // 0x2A Mask 2 (maps FLAG2 events to INT)
+        MASK3 = 0x2B, // 0x2B Mask 3 (maps FLAG3 events to INT)
 
-        FAULT_MASK0 = 0x2C, // 0x2C FAULT Mask 0
-        FAULT_MASK1 = 0x2D, // 0x2D FAULT Mask 1
+        // --- Fault interrupt masks ---
+        FAULT_MASK0 = 0x2C, // 0x2C Fault mask 0 (maps FAULT_FLAG0 events to INT)
+        FAULT_MASK1 = 0x2D, // 0x2D Fault mask 1 (maps FAULT_FLAG1 events to INT)
 
-        ADC_CTRL = 0x2E, // 0x2E ADC Control
-        ADC_DIS0 = 0x2F, // 0x2F ADC Function Disable 0
-        ADC_DIS1 = 0x30, // 0x30 ADC Function Disable 1
+        // --- ADC control / channel enables ---
+        ADC_CTRL = 0x2E, // 0x2E ADC configuration (enable, rate, sample, averaging)
+        ADC_DIS0 = 0x2F, // 0x2F ADC function disable 0 (disable individual channels)
+        ADC_DIS1 = 0x30, // 0x30 ADC function disable 1 (disable D+/D-/VAC channels)
 
-        IBUS_ADC = 0x31, // 0x31 IBUS ADC
+        // --- ADC result registers (MSB-first pairs) ---
+        IBUS_ADC = 0x31, // 0x31 IBUS ADC result (MSB)
                          // 0x32 reserved
-        IBAT_ADC = 0x33, // 0x33 IBAT ADC
+        IBAT_ADC = 0x33, // 0x33 IBAT ADC result (MSB)
                          // 0x34 reserved
-        VBUS_ADC = 0x35, // 0x35 VBUS ADC
+        VBUS_ADC = 0x35, // 0x35 VBUS ADC result (MSB)
                          // 0x36 reserved
-        VAC1_ADC = 0x37, // 0x37 VAC1 ADC
+        VAC1_ADC = 0x37, // 0x37 VAC1 ADC result (MSB)
                          // 0x38 reserved
-        VAC2_ADC = 0x39, // 0x39 VAC2 ADC
+        VAC2_ADC = 0x39, // 0x39 VAC2 ADC result (MSB)
                          // 0x3A reserved
-        VBAT_ADC = 0x3B, // 0x3B VBAT ADC
+        VBAT_ADC = 0x3B, // 0x3B VBAT ADC result (MSB)
                          // 0x3C reserved
-        VSYS_ADC = 0x3D, // 0x3D VSYS ADC
+        VSYS_ADC = 0x3D, // 0x3D VSYS ADC result (MSB)
                          // 0x3E reserved
-        TS_ADC = 0x3F,   // 0x3F TS ADC
+        TS_ADC = 0x3F,   // 0x3F TS ADC result (MSB)
                          // 0x40 reserved
-        TDIE_ADC = 0x41, // 0x41 TDIE ADC
+        TDIE_ADC = 0x41, // 0x41 TDIE ADC result (MSB)
                          // 0x42 reserved
-        DP_ADC = 0x43,   // 0x43 D+ ADC
+        DP_ADC = 0x43,   // 0x43 D+ ADC result (MSB)
                          // 0x44 reserved
-        DM_ADC = 0x45,   // 0x45 D- ADC
+        DM_ADC = 0x45,   // 0x45 D- ADC result (MSB)
                          // 0x46 reserved
 
-        DPDM_DRIVER = 0x47, // 0x47 DPDM Driver
-        PART_INFO = 0x48    // 0x48 Part Information
+        // --- Misc ---
+        DPDM_DRIVER = 0x47, // 0x47 Manual DPDM driver control (D+/D- DAC settings)
+        PART_INFO = 0x48    // 0x48 Device identification / part information
     };
 
 private:
+    /**
+     * @brief Read multiple consecutive bytes starting from a register.
+     *
+     * Performs an I2C burst read beginning at the specified register address.
+     *
+     * @param reg  Starting register address
+     * @param buf  Pointer to destination buffer
+     * @param len  Number of bytes to read
+     * @return true on success, false on I2C error
+     */
     bool readBytes(REG reg, uint8_t *buf, uint8_t len);
+
+    /**
+     * @brief Read an 8-bit register value.
+     *
+     * @param reg Register address
+     * @param out Output value
+     * @return true on success, false on I2C error
+     */
     bool read8(REG reg, uint8_t &out);
+
+    /**
+     * @brief Write an 8-bit value to a register.
+     *
+     * @param reg Register address
+     * @param val Value to write
+     * @return true on success, false on I2C error
+     */
     bool write8(REG reg, uint8_t val);
+
+    /**
+     * @brief Update specific bits in a register using a mask.
+     *
+     * Performs a read-modify-write operation:
+     *   new_value = (old_value & ~mask) | (value & mask)
+     *
+     * @param reg   Register address
+     * @param mask  Bit mask specifying which bits to update
+     * @param value New bit values (already aligned to mask)
+     * @return true on success, false on I2C error
+     */
     bool updateBits(REG reg, uint8_t mask, uint8_t value);
+
+    /**
+     * @brief Read a 16-bit register value (MSB first).
+     *
+     * Reads two consecutive registers starting from the MSB register.
+     *
+     * @param reg_msb Register address of the MSB
+     * @param out     Output 16-bit value
+     * @return true on success, false on I2C error
+     */
     bool read16(REG reg_msb, uint16_t &out);
+
+    /**
+     * @brief Write a 16-bit register value (MSB first).
+     *
+     * Writes two consecutive registers starting from the MSB register.
+     *
+     * @param reg_msb Register address of the MSB
+     * @param val     16-bit value to write
+     * @return true on success, false on I2C error
+     */
     bool write16(REG reg_msb, uint16_t val);
+
+    /**
+     * @brief Verify that the connected device is a BQ25672.
+     *
+     * Typically checks part number and device revision fields
+     * against expected values.
+     *
+     * @return true if the device matches BQ25672, otherwise false
+     */
     bool isBQ25672();
 };
 
