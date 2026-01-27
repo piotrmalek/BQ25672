@@ -54,7 +54,7 @@ class BQ25672
 public:
     /**
      * @brief Construct a new BQ25672 driver instance.
-     *   
+     *
      * @param wire Reference to the I2C interface to use (default: Wire)
      * @param addr I2C address of the BQ25672 device (default: 0x6B)
      */
@@ -171,7 +171,7 @@ public:
         V12 = 2, ///< 12 V
         V7 = 3   ///< 7 V
     };
-    
+
     /**
      * @brief Watchdog timer configuration.
      *
@@ -4142,7 +4142,7 @@ public:
      * @param ma Output current in mA
      * @return true on success, false on I2C error
      */
-    bool readIbus_mA(uint16_t &ma); // IBUS ADC (1 LSB = 1 mA)
+    bool readIbus_mA(int16_t &ma); // IBUS ADC (1 LSB = 1 mA)
 
     /**
      * @brief Read IBAT current in milliamperes.
@@ -4153,7 +4153,7 @@ public:
      * @param ma Output current in mA
      * @return true on success, false on I2C error
      */
-    bool readIbat_mA(uint16_t &ma); // IBAT ADC (1 LSB = 1 mA)
+    bool readIbat_mA(int16_t &ma); // IBAT ADC (1 LSB = 1 mA)
 
     /**
      * @brief Read VBUS voltage in millivolts.
@@ -4247,7 +4247,7 @@ public:
      * @return Raw D- ADC code
      */
     uint16_t readDmRaw();           // D- ADC (raw value)
-    
+
     // --- Float API ---
 
 #if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API
@@ -4774,6 +4774,7 @@ private:
      * @return true on success, false on I2C error
      */
     bool read16(REG reg_msb, uint16_t &out);
+    bool read16(REG reg_msb, int16_t &out);
 
     /**
      * @brief Write a 16-bit register value (MSB first).

@@ -46,8 +46,12 @@ void setup() {
 
   auto err = chg.begin();
   if (err != BQ25672::Error::OK) {
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS    
       Serial.print("BQ25672 init failed: ");
-      Serial.println(BQ25672::errorToString(err));  // Requires BQ25672_ENABLE_STRINGS = 1
+      Serial.println(BQ25672::errorToString(err));
+#else
+      Serial.print("BQ25672 init failed.");
+#endif
       while (1) delay(1000);
   }
 
@@ -56,6 +60,7 @@ void setup() {
 
 void loop() {
     uint16_t v;
+    int16_t vs;
 
     if (chg.readVbat_mV(v)) {                       // Read VBAT
         Serial.print("VBAT: ");
@@ -89,17 +94,17 @@ void loop() {
         Serial.println("VAC2: read error");
     }
 
-    if (chg.readIbus_mA(v)) {                       // Read IBUS
+    if (chg.readIbus_mA(vs)) {                       // Read IBUS
         Serial.print("IBUS: ");
-        Serial.print(v);
+        Serial.print(vs);
         Serial.println(" mA");
     } else {
         Serial.println("IBUS: read error");
     }
 
-    if (chg.readIbat_mA(v)) {                       // Read IBAT
+    if (chg.readIbat_mA(vs)) {                       // Read IBAT
         Serial.print("IBAT: ");
-        Serial.print(v);
+        Serial.print(vs);
         Serial.println(" mA");
     } else {
         Serial.println("IBAT: read error");

@@ -4323,13 +4323,13 @@ bool BQ25672::getPartInfo(uint8_t &out)
 // datasheet LSB definition, unless explicitly noted otherwise.
 
 // IBUS ADC (1 LSB = 1 mA)
-bool BQ25672::readIbus_mA(uint16_t &ma)
+bool BQ25672::readIbus_mA(int16_t &ma)
 {
     return read16(REG::IBUS_ADC, ma);
 }
 
 // IBAT ADC (1 LSB = 1 mA)
-bool BQ25672::readIbat_mA(uint16_t &ma)
+bool BQ25672::readIbat_mA(int16_t &ma)
 {
     return read16(REG::IBAT_ADC, ma);
 }
@@ -4513,6 +4513,15 @@ bool BQ25672::read16(REG reg_msb, uint16_t &out)
     return true;
 }
 
+// Same as read16(..., uint16_t&), but interprets the 16-bit value as signed 2's complement.
+bool BQ25672::read16(REG reg_msb, int16_t &out)
+{
+    uint16_t u;
+    if (!read16(reg_msb, u)) return false;
+    out = static_cast<int16_t>(u);
+    return true;
+}
+
 // Writes a 16-bit value to a register pair starting at the MSB address.
 // Data is written in big-endian order (MSB first, then LSB).
 //
@@ -4639,7 +4648,7 @@ bool BQ25672::isBQ25672()
 
     // Converts top-off timer configuration to a human-readable string.
     // The top-off timer defines how long charging continues after
-    // termination current is reached.    
+    // termination current is reached.
     const char *BQ25672::topOffToString(BQ25672::TopOffTimer t)
     {
         switch (t)
@@ -4658,8 +4667,8 @@ bool BQ25672::isBQ25672()
     }
 
     // Converts fast charge safety timer setting to a human-readable string.
-    // The fast charge timer limits the maximum duration of the fast charge phase.    
-    const char *BQ25672::fastChgToString(BQ25672::FastChargeTimer t)    
+    // The fast charge timer limits the maximum duration of the fast charge phase.
+    const char *BQ25672::fastChgToString(BQ25672::FastChargeTimer t)
     {
         switch (t)
         {
@@ -4677,7 +4686,7 @@ bool BQ25672::isBQ25672()
     }
 
     // Converts VAC over-voltage protection threshold setting to a human-readable string.
-    // These thresholds define when the VAC input is considered over-voltage.    
+    // These thresholds define when the VAC input is considered over-voltage.
     const char *BQ25672::vacOvpToString(BQ25672::VacOvpThreshold t)
     {
         switch (t)
@@ -4696,7 +4705,7 @@ bool BQ25672::isBQ25672()
     }
 
     // Converts watchdog timer configuration to a human-readable string.
-    // The watchdog timer resets or disables charging if not periodically serviced.    
+    // The watchdog timer resets or disables charging if not periodically serviced.
     const char *BQ25672::watchdogToString(BQ25672::WatchdogTimer t)
     {
         switch (t)
@@ -4723,7 +4732,7 @@ bool BQ25672::isBQ25672()
     }
 
     // Converts IBAT regulation level in OTG mode to a human-readable string.
-    // This setting limits the battery discharge current during OTG operation.    
+    // This setting limits the battery discharge current during OTG operation.
     const char *BQ25672::ibatRegToString(BQ25672::IbatRegOtg r)
     {
         switch (r)
@@ -4742,7 +4751,7 @@ bool BQ25672::isBQ25672()
     }
 
     // Converts VBUS status code to a human-readable string.
-    // The status reflects the detected input source or current operating mode.    
+    // The status reflects the detected input source or current operating mode.
     const char *BQ25672::vbusStatusToString(BQ25672::VbusStatus s)
     {
         switch (s)
@@ -4775,7 +4784,7 @@ bool BQ25672::isBQ25672()
     }
 
     // Converts charge state machine status to a human-readable string.
-    // Reflects the current charging phase reported by the device.    
+    // Reflects the current charging phase reported by the device.
     const char *BQ25672::chargeStatusToString(BQ25672::ChargeStatus s)
     {
         switch (s)
@@ -4802,7 +4811,7 @@ bool BQ25672::isBQ25672()
     }
 
     // Converts ICO (Input Current Optimizer) status to a human-readable string.
-    // Indicates the current state of the ICO algorithm.    
+    // Indicates the current state of the ICO algorithm.
     const char *BQ25672::icoStatusToString(BQ25672::IcoStatus s)
     {
         switch (s)
@@ -4821,7 +4830,7 @@ bool BQ25672::isBQ25672()
     }
 
     // Converts TS temperature range classification to a human-readable string.
-    // This reflects the JEITA temperature window currently active.    
+    // This reflects the JEITA temperature window currently active.
     const char *BQ25672::tsRangeToString(TsRange r)
     {
         switch (r)
@@ -5050,7 +5059,7 @@ bool BQ25672::isBQ25672()
 
     bool BQ25672::readIbus_A(float &a)
     {
-        uint16_t ma;
+        int16_t ma;
         if (!readIbus_mA(ma))
             return false;
 
@@ -5060,7 +5069,7 @@ bool BQ25672::isBQ25672()
 
     bool BQ25672::readIbat_A(float &a)
     {
-        uint16_t ma;
+        int16_t ma;
         if (!readIbat_mA(ma))
             return false;
 

@@ -114,8 +114,12 @@ void setup() {
 
   auto err = chg.begin();
   if (err != BQ25672::Error::OK) {
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS    
       Serial.print("BQ25672 init failed: ");
       Serial.println(BQ25672::errorToString(err));
+#else
+      Serial.print("BQ25672 init failed.");
+#endif
       while (1) delay(1000);
   }
 
@@ -127,7 +131,9 @@ void loop() {
     uint16_t v16;
     uint32_t v32;
     int16_t vi16;
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API
     float vf;
+#endif    
     bool vb;
 
     Serial.println();
@@ -136,23 +142,28 @@ void loop() {
 // --- MIN_SYS_V (REG 0x00) - Minimal System Voltage ---
     if (chg.getMinSystemVoltageRaw(v8))   printReg("MIN_SYS_V", v8); else Serial.println("REG MIN_SYS_V (getMinSystemVoltageRaw): read error ");
     if (chg.getMinSystemVoltage_mV(v16)) printVal("MIN_SYS_V", v16, "mV"); else Serial.println("VAL MIN_SYS_V (getMinSystemVoltage_mV): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_AP    
     if (chg.getMinSystemVoltage_V(vf))   printVal("MIN_SYS_V", vf, "V"); else Serial.println("VAL MIN_SYS_V (getMinSystemVoltage_V): read error ");
-    
+#endif 
     Serial.println();
 
 // --- CHG_VLIM (REG 0x01) - Charge Voltage Limit ---
     // VREG_10:0: 0 mV offset, 10 mV step, range 3000..18800 mV, clamped low.
     if (chg.getChargeVoltageLimitRaw(v16)) printReg("CHG_VLIM", v16); else Serial.println("REG CHG_VLIM (getChargeVoltageLimitRaw): read error ");
     if (chg.getChargeVoltageLimit_mV(v16)) printVal("CHG_VLIM", v16, "mV"); else Serial.println("VAL CHG_VLIM (getChargeVoltageLimit_mV): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API          
     if (chg.getChargeVoltageLimit_V(vf)) printVal("CHG_VLIM", vf, "V"); else Serial.println("VAL CHG_VLIM (getChargeVoltageLimit_V): read error ");
-    
+#endif 
+
     Serial.println();
     
 // --- CHG_ILIM (REG 0x03) - Charge Current Limit ---
     // ICHG_8:0: 0 mA offset, 10 mA step, range 50..3000 mA, clamped low.
     if (chg.getChargeCurrentLimitRaw(v16)) printReg("CHG_ILIM", v16); else Serial.println("REG CHG_ILIM (getChargeCurrentLimitRaw): read error ");
     if (chg.getChargeCurrentLimit_mA(v16)) printVal("CHG_ILIM", v16, "mA"); else Serial.println("VAL CHG_ILIM (getChargeCurrentLimit_mA): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API          
     if (chg.getChargeCurrentLimit_A(vf)) printVal("CHG_ILIM", vf, "A"); else Serial.println("VAL CHG_ILIM (getChargeCurrentLimit_A): read error ");
+#endif 
 
     Serial.println();
 
@@ -161,7 +172,9 @@ void loop() {
     // Note: This register is not reset by REG_RST/WATCHDOG and may change on adapter plug/unplug.  
     if (chg.getInputVoltageLimitRaw(v8))  printReg("IN_VLIM (VINDPM)", v8); else Serial.println("REG IN_VLIM (VINDPM) (getInputVoltageLimitRaw): read error ");
     if (chg.getInputVoltageLimit_mV(v16)) printVal("IN_VLIM (VINDPM)", v16, "mV"); else Serial.println("VAL IN_VLIM (VINDPM) (getInputVoltageLimit_mV): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API          
     if (chg.getInputVoltageLimit_V(vf)) printVal("IN_VLIM (VINDPM)", vf, "V"); else Serial.println("VAL IN_VLIM (VINDPM) (getInputVoltageLimit_V): read error ");
+#endif 
 
     Serial.println();
 
@@ -169,30 +182,38 @@ void loop() {
     // IINDPM_8:0: 0 mA offset, 10 mA step, range 100..3300 mA, clamped low.
     if (chg.getInputCurrentLimitRaw(v16))  printReg("IN_ILIM", v16); else Serial.println("REG IN_ILIM (getInputCurrentLimitRaw): read error ");
     if (chg.getInputCurrentLimit_mA(v16))  printVal("IN_ILIM", v16, "mA"); else Serial.println("VAL IN_ILIM (getInputCurrentLimit_mA): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API          
     if (chg.getInputCurrentLimit_A(vf))  printVal("IN_ILIM", vf, "A"); else Serial.println("VAL IN_ILIM (getInputCurrentLimit_A): read error ");
+#endif 
 
     Serial.println();
 
 // --- PRECHG_CTRL (REG 0x08) - Precharge Control ---
     if (chg.getPrechargeControlRaw(v8))  printReg("PRECHG_CTRL", v8); else Serial.println("REG PRECHG_CTRL (getPrechargeControlRaw): read error ");
 
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS
     // [7:6] VBAT_LOWV_1:0 - Precharge->Fast charge threshold as ratio of VREG
     BQ25672::PrechargeVbatThreshold thr;
     if (chg.getPrechargeVbatThreshold(thr)) {
         Serial.print("PRECHG_CTRL VBAT_LOWV_1 threshold: "); Serial.println(BQ25672::prechargeThresholdToString(thr));
     } else Serial.println("VAL PRECHG_CTRL (getPrechargeVbatThreshold): read error ");
-    
+#endif    
+
     // [5:0] IPRECHG_5:0  - Precharge current limit (40 mA step), range 40..2000 mA, clamped low.
     if (chg.getPrechargeCurrentLimit_mA(v16))  printVal("PRECHG_CTRL", v16, "mA"); else Serial.println("VAL PRECHG_CTRL (getPrechargeCurrentLimit_mA): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API          
     if (chg.getPrechargeCurrentLimit_A(vf))  printVal("PRECHG_CTRL", vf, "A"); else Serial.println("VAL PRECHG_CTRL (getPrechargeCurrentLimit_A): read error ");
-    
+#endif 
+
     Serial.println();
 
 // --- TERM_CTRL (REG 0x09) - Termination Control ---   
     // [4:0] ITERM_4:0    - Termination current (40 mA step), range 40..1000 mA, clamped low.
     if (chg.getTerminationControlRaw(v8))  printReg("TERM_CTRL", v8); else Serial.println("REG TERM_CTRL (getTerminationControlRaw): read error ");
     if (chg.getTerminationCurrent_mA(v16))  printVal("TERM_CTRL", v16, "mA"); else Serial.println("VAL TERM_CTRL (getTerminationCurrent_mA): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API          
     if (chg.getTerminationCurrent_A(vf))  printVal("TERM_CTRL", vf, "A"); else Serial.println("VAL TERM_CTRL (getTerminationCurrent_A): read error ");
+#endif 
 
     // [5]   STOP_WD_CHG  - Watchdog expiration sets EN_CHG=0 when set
     if (chg.getStopWatchdogCharge(vb)) {
@@ -205,6 +226,7 @@ void loop() {
 // --- RECHG_CTRL (REG 0x0A) - Re-charge Control ---                 
     if (chg.getRechargeControlRaw(v8))  printReg("RECHG_CTRL", v8); else Serial.println("REG RECHG_CTRL (getRechargeControlRaw): read error ");
 
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS
     // [7:6] CELL_1:0   - Battery cell count (1S..4S)
     BQ25672::CellCount cells;
     if (chg.getCellCount(cells)) {
@@ -218,6 +240,7 @@ void loop() {
         Serial.print("TRECHG: ");
         Serial.println(chg.rechgDeglitchToString(dg));
     } else Serial.println("REG RECHG_CTRL (getRechargeDeglitch): read error ");
+#endif
 
     // [3:0] VRECHG_3:0 - Recharge threshold offset below VREG - Range 50..800 mV, offset 50 mV, step 50 mV.
     if (chg.getRechargeThresholdOffset_mV(v16))  printVal("VRECHG offset", v16, "mV"); else Serial.println("VAL VRECHG offset (getRechargeThresholdOffset_mV): read error ");
@@ -228,7 +251,9 @@ void loop() {
     // VOTG_10:0: 2800 mV offset, 10 mV step, range 2800..22000 mV, clamped high.
     if (chg.getOtgVoltageRaw(v16))  printReg("VOTG", v16); else Serial.println("REG VOTG (getOtgVoltageRaw): read error ");
     if (chg.getOtgVoltage_mV(v16))  printVal("VOTG", v16, "mV"); else Serial.println("VAL VOTG (getOtgVoltage_mV): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API          
     if (chg.getOtgVoltage_V(vf))  printVal("VOTG", vf, "V"); else Serial.println("VAL VOTG (getOtgVoltage_V): read error ");
+#endif 
 
     Serial.println();
 
@@ -244,19 +269,23 @@ void loop() {
     
     // [6:0] IOTG_6:0   - OTG current limit (40 mA step), range 160..3360 mA, clamped low.
     if (chg.getOtgCurrentLimit_mA(v16))  printVal("IOTG", v16, "mA"); else Serial.println("VAL IOTG (getOtgCurrentLimit_mA): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API          
     if (chg.getOtgCurrentLimit_A(vf))  printVal("IOTG", vf, "A"); else Serial.println("VAL IOTG (getOtgCurrentLimit_A): read error ");
+#endif 
 
     Serial.println();
 
 // --- TIMER_CTRL (REG 0x0E) - Timer Control ---
     if (chg.getTimerControlRaw(v8))  printReg("TIMER_CTRL", v8); else Serial.println("REG TIMER_CTRL (getTimerControlRaw): read error ");
 
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS
     // [7:6] TOPOFF_TMR_1:0  - Top-off timer control
     BQ25672::TopOffTimer to;
     if (chg.getTopOffTimer(to)) {
         Serial.print("TOPOFF_TMR: ");
         Serial.println(BQ25672::topOffToString(to));
     } else Serial.println("VAL TOPOFF_TMR (getTopOffTimer): read error ");
+#endif
 
     // [5]   EN_TRICHG_TMR   - Enable trickle charge timer (fixed 1 hr)
     if (chg.getTrickleChargeTimerEnabled(vb)) {
@@ -276,12 +305,14 @@ void loop() {
         Serial.println(vb ? "ENABLED" : "DISABLED");
     } else Serial.println("VAL EN_CHG_TMR (getFastChargeTimerEnabled): read error ");
 
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS
     // [2:1] CHG_TMR_1:0     - Fast charge timer setting
     BQ25672::FastChargeTimer ft;
     if (chg.getFastChargeTimer(ft)) {
         Serial.print("CHG_TMR: ");
         Serial.println(BQ25672::fastChgToString(ft));
     } else Serial.println("VAL CHG_TMR (getFastChargeTimer): read error ");
+#endif
 
     // [0]   TMR2X_EN        - Slow timers by 2X during input DPM or thermal regulation
     if (chg.getTimer2xEnabled(vb)) {
@@ -338,6 +369,7 @@ void loop() {
 // --- CHG_CTRL1 (REG 0x10) - Charger Control 1 ---
     if (chg.getChargerControl1Raw(v8))  printReg("CHG_CTRL1", v8); else Serial.println("REG CHG_CTRL1 (getChargerControl1Raw): read error ");
 
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS
     // [5:4] VAC_OVP_1:0  - VAC OVP thresholds
     BQ25672::VacOvpThreshold ovp;
     if (chg.getVacOvpThreshold(ovp)) {
@@ -351,6 +383,7 @@ void loop() {
         Serial.print("WATCHDOG: ");
         Serial.println(BQ25672::watchdogToString(wd));
     } else Serial.println("VAL WATCHDOG (getWatchdogTimer): read error ");
+#endif
 
     Serial.println();
 
@@ -508,12 +541,14 @@ void loop() {
         Serial.println(vb ? "ENABLED" : "DISABLED");
     } else Serial.println("VAL EN_IBAT (getIbatDischargeSensingEnabled): read error ");
 
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS
     // [4:3] IBAT_REG_1:0   - Battery discharging current regulation in OTG mode
     BQ25672::IbatRegOtg ir;
     if (chg.getIbatRegulationOtg(ir)) {
         Serial.print("IBAT_REG (OTG): ");
         Serial.println(BQ25672::ibatRegToString(ir));
     } else Serial.println("VAL IBAT_REG (getIbatRegulationOtg): read error ");
+#endif
 
     // [2]   EN_IINDPM      - Enable internal IINDPM regulation
     if (chg.getInternalIindpmEnabled(vb)) {
@@ -546,12 +581,14 @@ void loop() {
         Serial.println(vb ? "ENABLED" : "DISABLED");
     } else Serial.println("VAL EN_MPPT (getMpptEnabled): read error ");
 
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API   
     // [7:5] VOC_PCT_2:0  - VINDPM as a percentage of VBUS open-circuit voltage (VOC)
     if (chg.getVocPctFactor(vf)) {
         Serial.print("VOC_PCT: ");
         Serial.print(vf * 100.0f, 2);
         Serial.println(" %");
     } else Serial.println("VAL VOC_PCT (getVocPctFactor): read error ");
+#endif 
 
     // [4:3] VOC_DLY_1:0  - Delay before VOC measurement after converter stops switching
     if (chg.getVocDelay_ms(v32)) {
@@ -661,12 +698,13 @@ void loop() {
         Serial.println(vb ? "YES" : "NO");
     } else Serial.println("VAL TS_IGNORE (getTsIgnoreEnabled): read error ");
 
-
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API   
 // --- ICO_ILIM (REG 0x19) - ICO Current Limit ---
     // ICO_ILIM_8:0 (read-only): Input current limit obtained from ICO or ILIM_HIZ pin setting
     // 0 mA offset, 10 mA step, range 100..3300 mA, clamped low.
     if (chg.getIcoInputCurrentLimit_mA(v16))  printVal("ICO_ILIM", v16, "mA"); else Serial.println("VAL ICO_ILIM (getIcoInputCurrentLimit_mA): read error ");
     if (chg.getIcoInputCurrentLimit_A(vf))  printVal("ICO_ILIM", vf, "A"); else Serial.println("VAL ICO_ILIM (getIcoInputCurrentLimit_A): read error ");
+#endif 
 
     Serial.println();
     Serial.println();
@@ -696,8 +734,10 @@ void loop() {
     BQ25672::Stat1 s1;
     if (chg.getStatus1(s1)) {
         Serial.println("STAT1 decoded:"); 
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS        
         Serial.print("  CHG_STAT:  "); Serial.println(BQ25672::chargeStatusToString(s1.chg_status));    // [7:5] CHG_STAT_2:0     - Charge status
         Serial.print("  VBUS_STAT: "); Serial.println(BQ25672::vbusStatusToString(s1.vbus_status));     // [4:1] VBUS_STAT_3:0    - VBUS status
+#endif      
         Serial.print("  BC1.2 done: "); Serial.println(s1.bc12_done ? "YES" : "NO");                    // [0]   BC1_2_DONE_STAT  - BC1.2 / non-standard detection done
     } else Serial.println("VAL STAT1 (getStatus1): read error ");  
 
@@ -709,7 +749,9 @@ void loop() {
     BQ25672::Stat2 s2;
     if (chg.getStatus2(s2)) {
         Serial.println("STAT2 decoded:");
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS        
         Serial.print("  ICO_STAT: "); Serial.println(BQ25672::icoStatusToString(s2.ico_status));                    // [7:6] ICO_STAT_1:0       - ICO status
+#endif        
         Serial.print("  TREG_STAT (thermal regulation): "); Serial.println(s2.thermal_regulation ? "YES" : "NO");   // [2]   TREG_STAT          - Thermal regulation active
         Serial.print("  DPDM_STAT (D+/D- ongoing): "); Serial.println(s2.dpdm_ongoing ? "YES" : "NO");              // [1]   DPDM_STAT          - D+/D- detection ongoing
         Serial.print("  VBAT present: "); Serial.println(s2.vbat_present ? "YES" : "NO");                           // [0]   VBAT_PRESENT_STAT  - Battery present (VBAT > VBAT_UVLOZ)
@@ -742,7 +784,9 @@ void loop() {
         Serial.println("STAT4 decoded:");
         Serial.print("  VBAT too low for OTG: "); Serial.println(s4.vbat_otg_too_low ? "YES" : "NO");   // [4] VBATOTG_LOW_STAT - Battery too low to enable OTG
         auto range = chg.getTsRangeFromStat4(s4);
+#if defined(BQ25672_ENABLE_STRINGS) && BQ25672_ENABLE_STRINGS        
         Serial.print("  TS range: "); Serial.println(BQ25672::tsRangeToString(range));
+#endif        
         Serial.print("  TS_COLD: "); Serial.println(s4.ts_cold ? "1" : "0");                            // [3] TS_COLD_STAT     - TS in cold range
         Serial.print("  TS_COOL: "); Serial.println(s4.ts_cool ? "1" : "0");                            // [2] TS_COOL_STAT     - TS in cool range
         Serial.print("  TS_WARM: "); Serial.println(s4.ts_warm ? "1" : "0");                            // [1] TS_WARM_STAT     - TS in warm range
@@ -1098,31 +1142,45 @@ void loop() {
 
     // VBUS ADC (1 LSB = 1 mV)
     if (chg.readVbus_mV(v16)) printVal("VBUS", v16, "mV"); else Serial.println("VAL VBUS (readVbus_mV): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API   
     if (chg.readVbus_V(vf))   printVal("VBUS", vf, "V"); else Serial.println("VAL VBUS (readVbus_V): read error ");
+#endif
 
     // VBAT ADC (1 LSB = 1 mV)
     if (chg.readVbat_mV(v16)) printVal("VBAT", v16, "mV"); else Serial.println("VAL VBAT (readVbat_mV): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API       
     if (chg.readVbat_V(vf))   printVal("VBAT", vf, "V"); else Serial.println("VAL VBAT (readVbat_V): read error ");
+#endif
 
     // VSYS ADC (1 LSB = 1 mV)
     if (chg.readVsys_mV(v16)) printVal("VSYS", v16, "mV"); else Serial.println("VAL VSYS (readVsys_mV): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API       
     if (chg.readVsys_V(vf))   printVal("VSYS", vf, "V"); else Serial.println("VAL VSYS (readVsys_V): read error ");
+#endif
 
     // VAC1 ADC (1 LSB = 1 mV)
     if (chg.readVac1_mV(v16)) printVal("VAC1", v16, "mV"); else Serial.println("VAL VAC1 (readVac1_mV): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API       
     if (chg.readVac1_V(vf))   printVal("VAC1", vf, "V"); else Serial.println("VAL VAC1 (readVac1_V): read error ");    
+#endif
 
     // VAC2 ADC (1 LSB = 1 mV)
     if (chg.readVac2_mV(v16)) printVal("VAC2", v16, "mV"); else Serial.println("VAL VAC2 (readVac2_mV): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API       
     if (chg.readVac2_V(vf))   printVal("VAC2", vf, "V"); else Serial.println("VAL VAC2 (readVac2_V): read error "); 
+#endif
 
     // IBUS ADC (1 LSB = 1 mA)
-    if (chg.readIbus_mA(v16)) printVal("IBUS", v16, "mA"); else Serial.println("VAL IBUS (readIbus_mA): read error ");
+    if (chg.readIbus_mA(vi16)) printVal("IBUS", vi16, "mA"); else Serial.println("VAL IBUS (readIbus_mA): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API       
     if (chg.readIbus_A(vf))   printVal("IBUS", vf, "A"); else Serial.println("VAL IBUS (readIbus_A): read error "); 
+#endif
 
     // IBAT ADC (1 LSB = 1 mA)
-    if (chg.readIbat_mA(v16)) printVal("IBAT", v16, "mA"); else Serial.println("VAL IBAT (readIbat_mA): read error ");
+    if (chg.readIbat_mA(vi16)) printVal("IBAT", vi16, "mA"); else Serial.println("VAL IBAT (readIbat_mA): read error ");
+#if defined(BQ25672_ENABLE_FLOAT_API) && BQ25672_ENABLE_FLOAT_API       
     if (chg.readIbat_A(vf))   printVal("IBAT", vf, "A"); else Serial.println("VAL IBAT (readIbat_A): read error "); 
+#endif
 
     Serial.println();
     Serial.println();
