@@ -1,6 +1,6 @@
 {
     "name": "BQ25672",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Arduino library for TI BQ25672 battery charger.",
     "keywords": ["bq25672", "charger", "i2c", "ti", "battery charger"],
     "repository":
